@@ -91,38 +91,57 @@ The following diagram illustrates the complete end-to-end architecture across de
 ```mermaid
 flowchart TD
     subgraph DeveloperWorkstation ["Developer Workstation (Pre-Push)"]
-        DEV["Local Working Copy / Git Commit"] --> EXTRACT["Metadata Extractor (38 Features)"]
-        DEV --> AST["AST Code Parser (graph-doc-gen)"]
+        DEV["Local Working Copy / Git Commit"]
+        EXTRACT["Metadata Extractor (38 Features)"]
+        AST["AST Code Parser (graph-doc-gen)"]
+        DEV --> EXTRACT
+        DEV --> AST
     end
 
     subgraph Workflow1 ["Workflow 1: Pre-Push Metadata & Graph Analysis"]
-        EXTRACT --> LGBM["Calibrated LightGBM Model"]
-        LGBM --> SHAP["TreeSHAP Explainer"]
-        AST --> NEO4J[("Neo4j Graph Database")]
-        NEO4J --> IMPACT["Blast Radius & Impact Calculator"]
+        LGBM["Calibrated LightGBM Model"]
+        SHAP["TreeSHAP Explainer"]
+        NEO4J["Neo4j Graph Database"]
+        IMPACT["Blast Radius & Impact Calculator"]
+        LGBM --> SHAP
+        NEO4J --> IMPACT
     end
 
     subgraph GitHubCloud ["GitHub Actions Infrastructure (Post-Push)"]
-        PUSH["git push origin"] --> RUNNER["GitHub Actions CI Runner"]
-        RUNNER --> FORWARDER["Log Forwarder / Checkpoint CLI"]
+        PUSH["git push origin"]
+        RUNNER["GitHub Actions CI Runner"]
+        FORWARDER["Log Forwarder / Checkpoint CLI"]
+        PUSH --> RUNNER
+        RUNNER --> FORWARDER
     end
 
     subgraph Backend ["FastAPI Unified Backend (Port 8000)"]
-        FORWARDER -->|HTTP Stream / Webhook| API["FastAPI Telemetry Endpoints"]
-        API --> RUN_MGR["Demo & Live Run Manager"]
-        RUN_MGR --> PARSER["Parser V2 Sanitizer & Extractor"]
-        RUN_MGR --> LOG_MODELS["Runtime ML Models (LR / SVM / BiLSTM)"]
-        PARSER --> RCA["Advanced RCA & Remediation Engine"]
+        API["FastAPI Telemetry Endpoints"]
+        RUN_MGR["Demo & Live Run Manager"]
+        PARSER["Parser V2 Sanitizer & Extractor"]
+        LOG_MODELS["Runtime ML Models (LR, SVM, BiLSTM)"]
+        RCA["Advanced RCA & Remediation Engine"]
+        API --> RUN_MGR
+        RUN_MGR --> PARSER
+        RUN_MGR --> LOG_MODELS
+        PARSER --> RCA
     end
 
     subgraph UI ["Interactive Streamlit Dashboard (Port 8501)"]
-        LGBM --> DASH["Streamlit Glassmorphic Dashboard"]
-        SHAP --> DASH
-        IMPACT --> DASH
-        LOG_MODELS --> DASH
-        RCA --> DASH
-        DASH --> USER((Software Engineer))
+        DASH["Streamlit Glassmorphic Dashboard"]
+        USER["Software Engineer"]
+        DASH --> USER
     end
+
+    %% Cross-subgraph connections
+    EXTRACT --> LGBM
+    AST --> NEO4J
+    FORWARDER -->|"HTTP Stream / Webhook"| API
+    LGBM --> DASH
+    SHAP --> DASH
+    IMPACT --> DASH
+    LOG_MODELS --> DASH
+    RCA --> DASH
 ```
 
 ---
@@ -150,11 +169,11 @@ Workflow 1 operates **before code is pushed** to GitHub. It prevents pipeline fa
 flowchart LR
     A["Target Repo + Commit SHA"] --> B{"Is Commit Pushed?"}
     B -->|Yes| C["Fetch via GitHub API / Cache"]
-    B -->|No / Local| D["Inspect Local Working Tree"]
+    B -->|"No (Local)"| D["Inspect Local Working Tree"]
     C --> E["Extract 38 Features"]
     D --> E
     E --> F["LightGBM Calibrated Inference"]
-    F --> G["Failure Risk %"]
+    F --> G["Failure Risk Score"]
     F --> H["TreeSHAP Attribution"]
     A --> I["AST Code Extraction"]
     I --> J["Query Neo4j Graph"]
@@ -183,26 +202,26 @@ sequenceDiagram
     autonumber
     participant Runner as GitHub Actions Runner
     participant Forwarder as Log Forwarder / CLI
-    participant Backend as FastAPI Backend (:8000)
+    participant Backend as FastAPI Backend
     participant ML as Runtime ML Models
     participant Parser as Parser V2 & RCA
-    participant UI as Streamlit Dashboard (:8501)
+    participant UI as Streamlit Dashboard
 
-    Runner->>Forwarder: Execute pipeline command (pytest / build)
+    Runner->>Forwarder: Execute pipeline command (pytest or build)
     Forwarder->>Backend: POST /api/demo/runs (Register handshake)
-    loop Active Execution (25%, 50%, 75%, 100%)
-        Runner->>Forwarder: Capture stdout / stderr chunks
-        Forwarder->>Backend: POST /api/demo/runs/{id}/logs
-        Backend->>ML: Incremental inference (LR / SVM / BiLSTM)
-        ML-->>Backend: Probability & Risk Tier
-        Backend-->>UI: Live telemetry stream & checkpoint gauge
+    loop Active Execution (Checkpoints 25% to 100%)
+        Runner->>Forwarder: Capture stdout and stderr chunks
+        Forwarder->>Backend: POST /api/demo/runs/:id/logs
+        Backend->>ML: Incremental inference (LR, SVM, BiLSTM)
+        ML-->>Backend: Probability and Risk Tier
+        Backend-->>UI: Live telemetry stream and checkpoint gauge
     end
-    Runner->>Forwarder: Process completed / failed (exit code)
-    Forwarder->>Backend: POST final status & complete log
-    Backend->>Parser: Extract structured facts & stack traces
+    Runner->>Forwarder: Process completed or failed (exit code)
+    Forwarder->>Backend: POST final status and complete log
+    Backend->>Parser: Extract structured facts and stack traces
     Parser->>RCA: Execute 5-category causal attribution
-    RCA-->>Backend: Causal summary & copyable remediation commands
-    Backend-->>UI: Display Final Assessment & Root Cause Card
+    RCA-->>Backend: Causal summary and remediation commands
+    Backend-->>UI: Display Final Assessment and Root Cause Card
 ```
 
 ### Key Steps in Workflow 2
@@ -268,9 +287,9 @@ To ensure machine learning predictions are interpretable to engineers, the platf
 The `graph-doc-gen` engine performs deep static code inspection:
 
 ```mermaid
-graph TD
+flowchart TD
     MOD["Node: Module (path, sloc)"] -->|DEFINES| CLS["Node: Class (name)"]
-    CLS -->|DEFINES| FUNC["Node: Function / Method (name, args)"]
+    CLS -->|DEFINES| FUNC["Node: Function or Method (name, args)"]
     MOD -->|DEFINES| FUNC
     FUNC -->|CALLS| CALL["Target Function"]
     MOD -->|IMPORTS| IMP["Imported Module"]
