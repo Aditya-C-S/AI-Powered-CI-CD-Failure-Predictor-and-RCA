@@ -21,6 +21,28 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from backend.logpipeline_handler import LogPipelineHandler
 
 
+def safe_prob_pct(pred: Any) -> Optional[float]:
+    """Safely extract failure probability percentage from a prediction dictionary."""
+    if not isinstance(pred, dict):
+        return None
+    pct = pred.get("failure_probability_pct")
+    if pct is not None:
+        try:
+            v = float(str(pct).replace("%", "").strip())
+            return max(0.0, min(100.0, v))
+        except (TypeError, ValueError):
+            pass
+    raw = pred.get("failure_probability")
+    if raw is None:
+        return None
+    try:
+        val = float(str(raw).replace("%", "").strip())
+        res = val * 100.0 if val <= 1.0 else val
+        return max(0.0, min(100.0, res))
+    except (TypeError, ValueError):
+        return None
+
+
 def get_stage_display_name(stage_key: str) -> str:
     """Convert stage key to human-readable display name."""
     stage_names = {
@@ -41,9 +63,96 @@ def get_stage_icon(status: str) -> str:
         "pending": "⏳",
         "in_progress": "🔄",
         "completed": "✅",
-        "failed": "❌"
+        "failed": "❌",
+        "skipped": "⏭️"
     }
     return icons.get(status, "◯")
+
+
+def reconcile_stage_statuses(
+    stages: Dict[str, Dict[str, Any]],
+    run_status: str = "",
+    actual_outcome: str = ""
+) -> Dict[str, str]:
+    """
+    Derive stage statuses with internal consistency guarantees:
+    Stages: ci_execution -> live_log_ingestion -> parser_v2 -> rca_remediation
+    Rules:
+      1. If downstream stage is completed or in_progress, upstream stages MUST NOT be pending.
+         They must be marked completed (or failed if outcome == 'failure' and it's ci_execution).
+      2. If run is terminal (completed / failed / cancelled):
+         - ci_execution is 'failed' if actual_outcome == 'failure' else 'completed'
+         - live_log_ingestion is 'completed'
+         - parser_v2 is 'completed'
+         - rca_remediation is 'completed'
+      3. If run is active/running (run_status == 'running'):
+         - ci_execution is 'in_progress'
+         - live_log_ingestion is 'in_progress'
+         - parser_v2 can be 'in_progress' or 'completed'
+         - rca_remediation is 'pending' unless actively generating
+      4. Distinguish completed, in_progress, pending, skipped, and failed stages.
+    """
+    run_status = (run_status or "").lower()
+    actual_outcome = (actual_outcome or "").lower()
+    is_terminal = run_status in ("completed", "failed", "cancelled") or actual_outcome in ("success", "failure")
+
+    raw_statuses: Dict[str, str] = {}
+    stage_keys = ["ci_execution", "live_log_ingestion", "parser_v2", "rca_remediation"]
+    for k in stage_keys:
+        if isinstance(stages, dict) and k in stages and isinstance(stages[k], dict):
+            raw_statuses[k] = str(stages[k].get("status") or "pending").lower()
+        else:
+            raw_statuses[k] = "pending"
+
+    # Terminal run adjustments
+    if is_terminal:
+        if raw_statuses["ci_execution"] in ("pending", "in_progress", "unknown"):
+            raw_statuses["ci_execution"] = "failed" if actual_outcome == "failure" else "completed"
+        if raw_statuses["live_log_ingestion"] in ("pending", "in_progress", "unknown"):
+            raw_statuses["live_log_ingestion"] = "completed"
+        if raw_statuses["parser_v2"] in ("pending", "in_progress", "unknown"):
+            raw_statuses["parser_v2"] = "completed"
+        if raw_statuses["rca_remediation"] in ("pending", "in_progress", "unknown"):
+            raw_statuses["rca_remediation"] = "completed"
+
+        # Downstream propagation for terminal runs:
+        if raw_statuses["rca_remediation"] in ("completed", "in_progress"):
+            for up in ["ci_execution", "live_log_ingestion", "parser_v2"]:
+                if raw_statuses[up] in ("pending", "in_progress"):
+                    raw_statuses[up] = "failed" if (up == "ci_execution" and actual_outcome == "failure") else "completed"
+
+        if raw_statuses["parser_v2"] in ("completed", "in_progress"):
+            for up in ["ci_execution", "live_log_ingestion"]:
+                if raw_statuses[up] in ("pending", "in_progress"):
+                    raw_statuses[up] = "failed" if (up == "ci_execution" and actual_outcome == "failure") else "completed"
+
+        return raw_statuses
+
+    # Active streaming run adjustments (run_status == "running"):
+    if run_status == "running":
+        # 1. CI Execution is actively running on runner
+        if raw_statuses["ci_execution"] in ("pending", "unknown"):
+            raw_statuses["ci_execution"] = "in_progress"
+        # 2. Ingestion & runtime prediction is actively processing
+        if raw_statuses["live_log_ingestion"] in ("pending", "unknown"):
+            raw_statuses["live_log_ingestion"] = "in_progress"
+        # 3. If parser has completed on a partial chunk, Parser can show in_progress or completed,
+        # but execution and predictions must be in_progress, NOT pending!
+        if raw_statuses["parser_v2"] in ("completed", "in_progress"):
+            if raw_statuses["ci_execution"] == "pending":
+                raw_statuses["ci_execution"] = "in_progress"
+            if raw_statuses["live_log_ingestion"] == "pending":
+                raw_statuses["live_log_ingestion"] = "in_progress"
+        # 4. Remediation is pending during live execution unless actively generating
+        if raw_statuses["rca_remediation"] not in ("in_progress", "completed"):
+            raw_statuses["rca_remediation"] = "pending"
+    else:
+        # Non-terminal, non-running (e.g. pending/waiting)
+        if raw_statuses["live_log_ingestion"] in ("completed", "in_progress"):
+            if raw_statuses["ci_execution"] == "pending":
+                raw_statuses["ci_execution"] = "in_progress"
+
+    return raw_statuses
 
 
 def render_stage_progress(stages: Dict[str, Dict[str, Any]], current_stage: str) -> None:
@@ -81,9 +190,18 @@ def render_stage_progress(stages: Dict[str, Dict[str, Any]], current_stage: str)
                 )
 
 
-def render_stage_timeline(stages: Dict[str, Dict[str, Any]]) -> None:
+def render_stage_timeline(stages: Dict[str, Dict[str, Any]], run_data: Optional[Dict[str, Any]] = None) -> None:
     """Render timeline of log analysis stages only (exclude metadata stages)."""
     st.subheader("📊 Processing Timeline")
+    
+    run_status = ""
+    actual_outcome = ""
+    if isinstance(run_data, dict):
+        run_status = str(run_data.get("status") or "")
+        ci_exec = run_data.get("ci_execution") if isinstance(run_data.get("ci_execution"), dict) else {}
+        actual_outcome = str(ci_exec.get("workflow_outcome") or run_data.get("actual_outcome") or "")
+        
+    reconciled = reconcile_stage_statuses(stages, run_status=run_status, actual_outcome=actual_outcome)
     
     timeline_html = "<div style='display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0;'>"
     
@@ -96,25 +214,18 @@ def render_stage_timeline(stages: Dict[str, Dict[str, Any]]) -> None:
     }
     
     for stage_key, display_name in stage_displays.items():
-        if stage_key not in stages:
-            continue
-            
-        status = stages[stage_key].get("status", "pending")
+        status = reconciled.get(stage_key, "pending")
         icon = get_stage_icon(status)
         colors = {
-            "pending": "#e0e0e0",
+            "pending": "#64748b",
             "in_progress": "#4A90E2",
             "completed": "#50C878",
-            "failed": "#E74C3C"
+            "failed": "#E74C3C",
+            "skipped": "#94a3b8"
         }
-        color = colors.get(status, "#777777")
+        color = colors.get(status, "#64748b")
         
-        timeline_html += f"""
-            <div style='background-color: {color}; color: white; padding: 6px 10px; 
-                        border-radius: 4px; font-size: 12px; white-space: nowrap; font-weight: bold;'>
-                {icon} {display_name}
-            </div>
-        """
+        timeline_html += f"<div style='background-color: {color}; color: white; padding: 6px 10px; border-radius: 4px; font-size: 12px; white-space: nowrap; font-weight: bold;'>{icon} {display_name}</div>"
     
     timeline_html += "</div>"
     st.markdown(timeline_html, unsafe_allow_html=True)
@@ -123,26 +234,51 @@ def render_stage_timeline(stages: Dict[str, Dict[str, Any]]) -> None:
 def render_log_ingestion_progress(
     log_lines_count: int,
     estimated_log_size: Optional[int],
-    log_chunks_count: int
+    log_chunks_count: int,
+    is_terminal: bool = False,
+    is_authentic: bool = False
 ) -> None:
     """Render log ingestion progress."""
     st.subheader("📥 Log Ingestion Progress")
     
     cols = st.columns([2, 1, 1])
+    lines_val = log_lines_count or 0
+    try:
+        lines_val = int(lines_val)
+    except (TypeError, ValueError):
+        lines_val = 0
+        
+    chunks_val = log_chunks_count or 0
+    try:
+        chunks_val = int(chunks_val)
+    except (TypeError, ValueError):
+        chunks_val = 0
+
+    has_genuine_estimate = (
+        estimated_log_size is not None
+        and estimated_log_size > 0
+        and estimated_log_size != 1000
+    )
     
     with cols[0]:
-        if estimated_log_size and estimated_log_size > 0:
-            progress = min(100, int((log_lines_count / estimated_log_size) * 100))
-            st.progress(progress / 100.0, text=f"{progress}% ({log_lines_count}/{estimated_log_size} lines)")
+        if is_terminal:
+            st.progress(1.0, text=f"100% ({lines_val:,} lines ingested)")
+        elif has_genuine_estimate and estimated_log_size > 0:
+            progress = min(99, max(0, int((lines_val / estimated_log_size) * 100)))
+            st.progress(progress / 100.0, text=f"{progress}% ({lines_val:,}/{estimated_log_size:,} lines)")
         else:
-            st.metric("Log Lines", f"{log_lines_count} lines")
+            st.metric("Log Lines Received", f"{lines_val:,} lines")
     
     with cols[1]:
-        st.metric("Chunks Received", log_chunks_count)
+        st.metric("Chunks Received", chunks_val)
     
     with cols[2]:
-        if estimated_log_size:
-            st.metric("Total Expected", f"{estimated_log_size} lines")
+        if is_terminal:
+            st.metric("Total Lines Ingested", f"{lines_val:,} lines")
+        elif has_genuine_estimate:
+            st.metric("Total Expected", f"{estimated_log_size:,} lines")
+        else:
+            st.metric("Expected Lines", "N/A")
 
 
 def render_live_predictions(
@@ -158,15 +294,22 @@ def render_live_predictions(
         return
     
     # Show current prediction prominently
-    if current_runtime_prediction:
+    if current_runtime_prediction and isinstance(current_runtime_prediction, dict):
         pred = current_runtime_prediction
-        checkpoint = pred.get("checkpoint", pred.get("depth_percentage", "?"))
-        prob_pct = pred.get("failure_probability_pct", 0)
+        checkpoint = pred.get("checkpoint") or pred.get("depth_percentage")
+        prob_pct = safe_prob_pct(pred)
+        prob_disp = f"{prob_pct:.1f}%" if prob_pct is not None else "N/A"
         risk_tier = pred.get("risk_tier", "UNKNOWN")
         pred_type = pred.get("prediction_type", "UNKNOWN")
-        model = pred.get("model", "Unknown Model")
+        model = (
+            pred.get("model_name")
+            or pred.get("model")
+            or pred.get("model_id")
+            or "Unknown Model"
+        )
         evidence_strength = pred.get("evidence_strength", "UNKNOWN")
-        
+        pipeline_prog = pred.get("pipeline_progress")
+
         # Color based on risk tier
         risk_colors = {
             "LOW": "#50C878",
@@ -175,48 +318,69 @@ def render_live_predictions(
             "CRITICAL": "#E74C3C"
         }
         color = risk_colors.get(risk_tier, "#777777")
-        
+
+        if pred_type == "STREAMING":
+            metric_label = f"⚡ Live Stream (Milestone {pipeline_prog}%)" if pipeline_prog else "⚡ Live In-Flight Stream"
+            type_icon = "⚡"
+        elif pred_type in ("ACTUAL", "FINAL_ACTUAL"):
+            metric_label = f"📊 Checkpoint {checkpoint or 100}%"
+            type_icon = "✅"
+        elif pred_type == "PROJECTED":
+            metric_label = f"📊 Checkpoint {checkpoint}%"
+            type_icon = "📊"
+        else:
+            metric_label = f"📊 Progress {checkpoint or '?'}%"
+            type_icon = "⏳"
+
         cols = st.columns([2, 1, 1, 1])
-        
+
         with cols[0]:
             st.metric(
-                f"📊 Checkpoint {checkpoint}%",
-                f"{prob_pct:.1f}%",
+                metric_label,
+                prob_disp,
                 delta=None
             )
-        
+
         with cols[1]:
             st.markdown(f"<div style='background-color: {color}; color: white; padding: 8px; "
                        f"border-radius: 4px; text-align: center; font-weight: bold;'>{risk_tier}</div>",
                        unsafe_allow_html=True)
-        
+
         with cols[2]:
-            type_icon = "✅" if pred_type == "ACTUAL" else "📊" if pred_type == "PROJECTED" else "⏳"
             st.markdown(f"**{type_icon} {pred_type}**")
-        
+
         with cols[3]:
             st.markdown(f"**{evidence_strength}** evidence")
         
-        st.caption(f"Model: {model} • Lines analyzed: {pred.get('log_lines_count', '?')}")
+        lines_analyzed = (
+            pred.get("log_lines_count")
+            or pred.get("total_lines")
+            or pred.get("lines_count")
+            or "?"
+        )
+        st.caption(f"Model: {model} • Lines analyzed: {lines_analyzed}")
         
         # Mark as seen
-        pred_id = f"{checkpoint}_{prob_pct}"
+        pred_id = f"{checkpoint}_{prob_disp}"
         seen_predictions.add(pred_id)
     
     # Show history of checkpoints
-    if len(runtime_predictions) > 1:
+    if isinstance(runtime_predictions, list) and len(runtime_predictions) > 1:
         st.markdown("**Checkpoint History:**")
         
         checkpoint_rows = []
         for pred in runtime_predictions:
-            if pred.get("prediction_type") == "ACTUAL":
-                cp = pred.get("checkpoint", pred.get("depth_percentage"))
-                prob = pred.get("failure_probability_pct", 0)
+            if not isinstance(pred, dict):
+                continue
+            if pred.get("prediction_type") in ("ACTUAL", "FINAL_ACTUAL", "STREAMING"):
+                cp = pred.get("checkpoint", pred.get("depth_percentage")) or "?"
+                prob = safe_prob_pct(pred)
+                prob_str = f"{prob:.1f}%" if prob is not None else "N/A"
                 tier = pred.get("risk_tier", "?")
                 timestamp = pred.get("timestamp", "")
                 checkpoint_rows.append({
                     "Checkpoint": f"{cp}%",
-                    "Probability": f"{prob:.1f}%",
+                    "Probability": prob_str,
                     "Risk Tier": tier,
                     "Time": timestamp[-8:] if timestamp else ""  # HH:MM:SS
                 })
@@ -235,6 +399,24 @@ def render_live_predictions(
                     st.caption(row["Time"])
 
 
+def _format_warning_checkpoint(warning: Dict[str, Any]) -> Optional[int]:
+    """Safely extract valid checkpoint depth percentage (25, 50, 75, 100), or None."""
+    if not isinstance(warning, dict):
+        return None
+    raw_cp = warning.get("checkpoint")
+    if raw_cp is None:
+        raw_cp = warning.get("depth_percentage")
+    if raw_cp is None:
+        return None
+    try:
+        val = int(float(raw_cp))
+        if val in (25, 50, 75, 100) or val > 0:
+            return val
+        return None
+    except (TypeError, ValueError):
+        return None
+
+
 def render_early_warnings(
     early_warning: Optional[Dict[str, Any]],
     warning_history: list,
@@ -247,42 +429,64 @@ def render_early_warnings(
     st.subheader("⚠️ Early Warnings")
     
     # Show current active warning prominently
-    if early_warning:
+    if early_warning and isinstance(early_warning, dict):
         warning = early_warning
         event_id = warning.get("event_id", "")
-        prob_pct = warning.get("failure_probability_pct", 0)
-        threshold_pct = warning.get("threshold_pct", 70)
+        prob_pct_raw = warning.get("failure_probability_pct")
+        try:
+            prob_pct = float(str(prob_pct_raw).replace("%", "").strip()) if prob_pct_raw is not None else 0.0
+        except (TypeError, ValueError):
+            prob_pct = 0.0
+        thresh_raw = warning.get("threshold_pct")
+        try:
+            threshold_pct = float(thresh_raw) if thresh_raw is not None else 70.0
+        except (TypeError, ValueError):
+            threshold_pct = 70.0
         risk_tier = warning.get("risk_tier", "HIGH RISK")
-        checkpoint = warning.get("checkpoint", "?")
+        
+        cp_val = _format_warning_checkpoint(warning)
+        if cp_val is not None:
+            alert_header = f"🚨 **{risk_tier}** at {cp_val}% checkpoint!"
+            repeat_header = f"⚠️ **{risk_tier}** at {cp_val}% checkpoint"
+        else:
+            alert_header = f"🚨 **{risk_tier}** Early Warning detected!"
+            repeat_header = f"⚠️ **{risk_tier}** Early Warning detected"
         
         if event_id not in seen_warnings:
             seen_warnings.add(event_id)
             # New warning - show it prominently
             st.error(
-                f"🚨 **{risk_tier}** at {checkpoint}% checkpoint!\n\n"
+                f"{alert_header}\n\n"
                 f"Failure probability: **{prob_pct:.1f}%** (Threshold: {threshold_pct:.1f}%)\n\n"
                 f"{warning.get('message', '')}"
             )
         else:
             # Already shown - display as info
             st.warning(
-                f"⚠️ **{risk_tier}** at {checkpoint}% checkpoint\n"
+                f"{repeat_header}\n"
                 f"Failure probability: {prob_pct:.1f}% (Threshold: {threshold_pct:.1f}%)"
             )
     
     # Show warning history
-    if warning_history and len(warning_history) > 1:
+    if isinstance(warning_history, list) and len(warning_history) > 1:
         with st.expander(f"📋 Warning History ({len(warning_history)})"):
-            for warning in warning_history[-5:]:  # Last 5 warnings
-                cp = warning.get("checkpoint", "?")
-                prob = warning.get("failure_probability_pct", 0)
+            for warning in warning_history[-5:]:
+                if not isinstance(warning, dict):
+                    continue
+                cp_val = _format_warning_checkpoint(warning)
+                cp_label = f"Checkpoint {cp_val}%" if cp_val is not None else "Pipeline Alert"
+                prob_raw = warning.get("failure_probability_pct")
+                try:
+                    prob_str = f"{float(prob_raw):.1f}%" if prob_raw is not None else "N/A"
+                except (TypeError, ValueError):
+                    prob_str = "N/A"
                 tier = warning.get("risk_tier", "?")
-                st.caption(f"Checkpoint {cp}%: {prob:.1f}% ({tier})")
+                st.caption(f"{cp_label}: {prob_str} ({tier})")
 
 
 def render_parser_status(parser_v2_result: Optional[Dict[str, Any]]) -> None:
     """Render parser V2 status."""
-    if not parser_v2_result:
+    if not parser_v2_result or not isinstance(parser_v2_result, dict):
         return
     
     status = parser_v2_result.get("status", "pending")
@@ -292,8 +496,8 @@ def render_parser_status(parser_v2_result: Optional[Dict[str, Any]]) -> None:
     elif status == "processing":
         st.info("🔍 Parser V2: Processing and extracting evidence...", icon="ℹ️")
     elif status == "completed":
-        extracted = parser_v2_result.get("extracted_evidence", [])
-        failures = parser_v2_result.get("failure_indicators", [])
+        extracted = parser_v2_result.get("extracted_evidence") or []
+        failures = parser_v2_result.get("failure_indicators") or []
         st.success(f"✅ Parser V2: Completed - {len(extracted)} evidence items, {len(failures)} failure indicators", icon="✅")
     elif status == "error":
         error_msg = parser_v2_result.get("error_summary", "Unknown error")
@@ -310,14 +514,14 @@ def render_rca_status(rca_result: Optional[Dict[str, Any]], remediation_result: 
     cols = st.columns(2)
     
     with cols[0]:
-        if rca_result:
+        if isinstance(rca_result, dict):
             status = rca_result.get("status", "pending")
             if status == "pending":
                 st.info("⏳ RCA: Pending", icon="ℹ️")
             elif status == "in_progress":
                 st.info("🔍 RCA: Analyzing...", icon="ℹ️")
             elif status == "completed":
-                root_causes = rca_result.get("root_causes", [])
+                root_causes = rca_result.get("root_causes") or []
                 st.success(f"✅ RCA: Found {len(root_causes)} root cause(s)", icon="✅")
             elif status == "no_failure_detected":
                 st.success("✅ RCA: No failure detected", icon="✅")
@@ -325,12 +529,12 @@ def render_rca_status(rca_result: Optional[Dict[str, Any]], remediation_result: 
                 st.warning("⚠️ RCA: Insufficient evidence", icon="⚠️")
     
     with cols[1]:
-        if remediation_result:
+        if isinstance(remediation_result, dict):
             status = remediation_result.get("status", "pending")
             if status == "pending":
                 st.info("⏳ Remediation: Pending", icon="ℹ️")
             elif status == "generated":
-                recommendations = remediation_result.get("recommendations", [])
+                recommendations = remediation_result.get("recommendations") or []
                 st.success(f"✅ Remediation: {len(recommendations)} recommendations", icon="✅")
             elif status == "not_applicable":
                 st.info("ℹ️ Remediation: Not applicable", icon="ℹ️")
@@ -346,16 +550,34 @@ def render_live_progress_section(run_data: Dict[str, Any]) -> None:
     - Early warnings
     - Parser and RCA status
     """
+    if not isinstance(run_data, dict):
+        return
+
+    # Check if run is already terminal
+    run_status = str(run_data.get("status") or "").lower()
+    ci_exec = run_data.get("ci_execution") if isinstance(run_data.get("ci_execution"), dict) else {}
+    actual_outcome = str(ci_exec.get("workflow_outcome") or run_data.get("actual_outcome") or "").lower()
+    stages = run_data.get("stages") if isinstance(run_data.get("stages"), dict) else {}
+    rca_stage = stages.get("rca_remediation") if isinstance(stages.get("rca_remediation"), dict) else {}
+    
+    is_terminal = (
+        run_status in ("completed", "failed", "cancelled")
+        or actual_outcome in ("success", "failure")
+        or rca_stage.get("status") == "completed"
+    )
+
+    # Never render live monitoring for terminal runs
+    if is_terminal:
+        return
+
     st.markdown("---")
     st.markdown("## 🔴 LIVE MONITORING")
     
     # Current status and stage
-    status = run_data.get("status", "unknown")
     current_stage = run_data.get("current_stage", "unknown")
-    stages = run_data.get("stages", {})
     
     # Show LIVE indicator if still running
-    if status == "running":
+    if run_status == "running":
         st.markdown(
             "<div style='background-color: #ff4444; color: white; padding: 4px 8px; "
             "border-radius: 3px; display: inline-block; font-weight: bold; margin-bottom: 10px;'>"
@@ -365,8 +587,36 @@ def render_live_progress_section(run_data: Dict[str, Any]) -> None:
     
     # Render stage progress
     render_stage_progress(stages, current_stage)
-    render_stage_timeline(stages)
+    render_stage_timeline(stages, run_data=run_data)
     
+    st.divider()
+
+    # Log ingestion progress
+    lines_count = run_data.get("log_lines_count") or run_data.get("total_lines") or 0
+    try:
+        lines_count = int(lines_count)
+    except (TypeError, ValueError):
+        lines_count = 0
+    chunks_count = run_data.get("log_chunks_count") or 0
+    try:
+        chunks_count = int(chunks_count)
+    except (TypeError, ValueError):
+        chunks_count = 0
+    estimated_size = run_data.get("estimated_log_size")
+    try:
+        estimated_size = int(estimated_size) if estimated_size is not None else None
+    except (TypeError, ValueError):
+        estimated_size = None
+        
+    prov = run_data.get("provenance_info") or {}
+    is_auth = bool(prov.get("is_authentic") or run_data.get("data_source") == "AUTHENTIC GITHUB ACTIONS")
+    
+    render_log_ingestion_progress(
+        lines_count, estimated_size, chunks_count,
+        is_terminal=False,
+        is_authentic=is_auth
+    )
+
     st.divider()
     
     # Live predictions

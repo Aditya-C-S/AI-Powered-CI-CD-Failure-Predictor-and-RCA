@@ -1,554 +1,633 @@
-# 🚀 CI/CD Failure Predictor & Graph-Based RCA - Complete System
+# AI-Powered CI/CD Pipeline Failure Prediction and Assisted Root Cause Analysis
 
-**A comprehensive AI-powered platform for analyzing, predicting, and diagnosing CI/CD pipeline failures using machine learning, knowledge graphs, and automated root cause analysis.**
+[![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](https://www.python.org/)
+[![Framework](https://img.shields.io/badge/framework-FastAPI%20%7C%20Streamlit-orange.svg)](https://fastapi.tiangolo.com/)
+[![Database](https://img.shields.io/badge/database-Neo4j%20Community%205.25-green.svg)](https://neo4j.com/)
+[![ML Frameworks](https://img.shields.io/badge/ML-LightGBM%20%7C%20Scikit--Learn%20%7C%20PyTorch-red.svg)](https://lightgbm.readthedocs.io/)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI/CD](https://img.shields.io/badge/CI%2FCD-GitHub%20Actions-brightgreen.svg)](https://github.com/features/actions)
 
-![Status](https://img.shields.io/badge/status-production--ready-green)
-![Python](https://img.shields.io/badge/python-3.8%2B-blue)
-![License](https://img.shields.io/badge/license-MIT-blue)
-
----
-
-## 📋 Table of Contents
-
-1. [Overview](#-overview)
-2. [System Architecture](#-system-architecture)
-3. [Prerequisites & Requirements](#-prerequisites--requirements)
-4. [Installation](#-installation)
-5. [Configuration](#-configuration)
-6. [Running the Project](#-running-the-project)
-7. [Project Structure](#-project-structure)
-8. [How It Works](#-how-it-works)
-9. [Features & Capabilities](#-features--capabilities)
-10. [Troubleshooting](#-troubleshooting)
+> **An enterprise-grade, dual-stage Machine Learning and Knowledge Graph platform for proactively predicting CI/CD build failures before code is pushed, and diagnosing streaming build logs in real time with automated Root Cause Analysis (RCA) and remediation guidance.**
 
 ---
 
-## 📌 Overview
+## 📑 Table of Contents
 
-This integrated system analyzes GitHub commits and CI/CD pipelines to:
-
-✅ **Predict failures** using 3 independent ML models (Logistic Regression, SVM, BiLSTM)
-✅ **Analyze logs** from GitHub Actions with automated pattern detection
-✅ **Trace code impact** using Neo4j knowledge graphs and AST parsing
-✅ **Provide RCA** (Root Cause Analysis) with actionable remediation suggestions
-✅ **Visualize results** in an interactive Streamlit dashboard
-
-### Key Components
-
-| Component | Purpose | Technology |
-|-----------|---------|-----------|
-| **streamlit-dashboard** | Web UI for analysis | Streamlit, Plotly, Python |
-| **ORC** | Commit analysis orchestration | Python, GitHub API |
-| **logpipeline** | Log ingestion & ML prediction | FastAPI, TensorFlow, PyTorch |
-| **Metadata-Pipeline-main** | Commit metadata extraction | Python, Git API |
-| **graph-doc-gen-main** | Code parsing & Neo4j graph | AST parsing, Neo4j |
+1. [Executive Summary & Problem Statement](#1-executive-summary--problem-statement)
+2. [Motivation & Objectives](#2-motivation--objectives)
+3. [Key Features](#3-key-features)
+4. [Overall System Architecture](#4-overall-system-architecture)
+5. [Technology Stack](#5-technology-stack)
+6. [Workflow 1: Pre-Push Metadata Prediction & Graph Blast Radius](#6-workflow-1-pre-push-metadata-prediction--graph-blast-radius)
+7. [Workflow 2: Real-Time CI/CD Log Streaming & Assisted RCA](#7-workflow-2-real-time-cicd-log-streaming--assisted-rca)
+8. [Dual-Workflow Synergy: Shift-Left Prevention vs. Runtime Diagnosis](#8-dual-workflow-synergy-shift-left-prevention-vs-runtime-diagnosis)
+9. [Machine Learning Methodology & Architectures](#9-machine-learning-methodology--architectures)
+10. [SHAP Model Explainability](#10-shap-model-explainability)
+11. [AST Source-Code Analysis & Neo4j Knowledge Graph](#11-ast-source-code-analysis--neo4j-knowledge-graph)
+12. [Parser V2 & Runtime Failure Classification](#12-parser-v2--runtime-failure-classification)
+13. [Root Cause Analysis (RCA) & Remediation Engine](#13-root-cause-analysis-rca--remediation-engine)
+14. [Repository Directory Structure](#14-repository-directory-structure)
+15. [Prerequisites & System Requirements](#15-prerequisites--system-requirements)
+16. [Installation & Environment Setup](#16-installation--environment-setup)
+17. [Configuration & Environment Variables](#17-configuration--environment-variables)
+18. [Starting the FastAPI Unified Backend](#18-starting-the-fastapi-unified-backend)
+19. [Starting the Streamlit Interactive Dashboard](#19-starting-the-streamlit-interactive-dashboard)
+20. [GitHub Actions Integration & Telemetry Forwarding](#20-github-actions-integration--telemetry-forwarding)
+21. [Step-by-Step Usage Guide](#21-step-by-step-usage-guide)
+22. [Empirical Evaluation & Verified Benchmarks](#22-empirical-evaluation--verified-benchmarks)
+23. [Demonstrations & Real-World Validation](#23-demonstrations--real-world-validation)
+24. [Limitations & Future Roadmap](#24-limitations--future-roadmap)
+25. [Team & Academic Credits](#25-team--academic-credits)
+26. [License](#26-license)
 
 ---
 
-## 🏛️ System Architecture
+## 1. Executive Summary & Problem Statement
 
+Continuous Integration and Continuous Deployment (CI/CD) pipelines serve as the backbone of modern software engineering. However, software teams face persistent friction caused by build failures:
+
+- **Costly Cloud Waste:** Long test suites, compilation steps, and containerized deployment runs consume expensive cloud runner minutes only to fail late due to trivial syntax errors, environment drift, or missing dependencies.
+- **Developer Context Switching:** Developers push code, wait 10 to 30 minutes for CI feedback, and are pulled away from their train of thought when an unexpected failure breaks the build.
+- **Diagnostic Fatigue:** Unformatted, multi-thousand-line CI logs conceal the underlying error amidst voluminous compiler output, pytest traces, and runner initialization logs.
+- **Opaque Impact:** Engineers modifying core library functions frequently lack immediate visibility into downstream callers and architectural blast radius across the repository.
+
+This project delivers a complete software intelligence platform designed to eliminate both blind spots through two decoupled yet complementary workflows:
+1. **Pre-Push Gatekeeper (Workflow 1):** Scans unpushed local commits or pull requests in under 15 milliseconds, predicts CI failure probability from 38 commit/repo metadata features using calibrated LightGBM, provides local SHAP attribution, and traces call graph blast radius in Neo4j.
+2. **Runtime In-Flight Telemetry & RCA (Workflow 2):** Connects directly to running GitHub Actions runners via an intelligent streaming forwarder, executes progressive machine-learning inference at milestone checkpoints (25%, 50%, 75%, 100% execution depth), and extracts deterministic failure causes with copy-paste remediation commands via Parser V2.
+
+---
+
+## 2. Motivation & Objectives
+
+### Core Objectives
+- **Shift-Left Defect Detection:** Intercept high-risk code modifications *before* pushing to remote version control, saving compute credits and preserving pipeline green status.
+- **Explainable Machine Learning:** Ban black-box risk scores. Every risk prediction must expose exact SHAP feature attributions explaining *why* a commit is risky.
+- **Architectural Awareness:** Model code dependencies as a first-class property in Neo4j, enabling topological impact scoring (blast radius, downstream depth, recursive callers).
+- **Progressive Runtime Risk Monitoring:** Ingest logs dynamically during build execution, providing early warning signals at 25% or 50% pipeline execution before catastrophic test suite failures occur.
+- **Deterministic Root Cause Attribution:** Dissect raw log dumps into structured facts (failed step, stage, exit code, error family) and automatically generate exact corrective commands.
+
+---
+
+## 3. Key Features
+
+- **Pre-Push Commit Assessment:** Evaluates uncommitted or local unpushed git commits without modifying or dirtying the developer's working directory.
+- **38-Feature Metadata Pipeline:** Ingests git churn metrics, branch history, team collaboration factors, SLOC metrics, and past CI build records.
+- **Calibrated LightGBM Classifier:** Achieves high discriminative accuracy with calibrated Platt scaling ($ECE = 0.52\%$, Brier Score = $0.1160$) on nearly 1 million historical TravisTorrent builds.
+- **Real-Time SHAP Waterfall & Beeswarm Analysis:** Explains individual commit decisions and global feature importance.
+- **Abstract Syntax Tree (AST) Extraction:** Parses Python source files into classes, functions, calls, and imports with deterministic scope identification.
+- **Neo4j Graph Database Integration:** Visualizes interactive dependency graphs, calculates blast radius metrics, and highlights modified components with Cytoscape.js.
+- **Live GitHub Actions Streaming:** Ingests live runner stdout/stderr through chunked, buffered HTTP forwarders with retry backoff and token deduplication.
+- **Milestone Checkpoint Predictions:** Evaluates ML models at 25% (Environment Setup), 50% (Dependency Resolution), 75% (Test Execution), and 100% (Terminal Completion) depth horizons.
+- **Multi-Model Inference Comparison:** Benchmarks TF-IDF + Logistic Regression, TF-IDF + LinearSVC, and Two-Stage BiLSTM v2 with ConvStem side by side.
+- **Parser V2 Error Extraction:** Strips ANSI color escapes, scrubs timestamps, cleans runner-specific paths, and extracts error signatures into seven structured failure categories.
+- **Assisted Remediation Engine:** Provides copyable terminal commands, configuration adjustments, and dependency fixes tailored to the exact failure category.
+
+---
+
+## 4. Overall System Architecture
+
+The following diagram illustrates the complete end-to-end architecture across developer workstations, GitHub cloud infrastructure, the FastAPI backend, Neo4j, and the Streamlit dashboard:
+
+```mermaid
+flowchart TD
+    subgraph DeveloperWorkstation ["Developer Workstation (Pre-Push)"]
+        DEV["Local Working Copy / Git Commit"] --> EXTRACT["Metadata Extractor (38 Features)"]
+        DEV --> AST["AST Code Parser (graph-doc-gen)"]
+    end
+
+    subgraph Workflow1 ["Workflow 1: Pre-Push Metadata & Graph Analysis"]
+        EXTRACT --> LGBM["Calibrated LightGBM Model"]
+        LGBM --> SHAP["TreeSHAP Explainer"]
+        AST --> NEO4J[("Neo4j Graph Database")]
+        NEO4J --> IMPACT["Blast Radius & Impact Calculator"]
+    end
+
+    subgraph GitHubCloud ["GitHub Actions Infrastructure (Post-Push)"]
+        PUSH["git push origin"] --> RUNNER["GitHub Actions CI Runner"]
+        RUNNER --> FORWARDER["Log Forwarder / Checkpoint CLI"]
+    end
+
+    subgraph Backend ["FastAPI Unified Backend (Port 8000)"]
+        FORWARDER -->|HTTP Stream / Webhook| API["FastAPI Telemetry Endpoints"]
+        API --> RUN_MGR["Demo & Live Run Manager"]
+        RUN_MGR --> PARSER["Parser V2 Sanitizer & Extractor"]
+        RUN_MGR --> LOG_MODELS["Runtime ML Models (LR / SVM / BiLSTM)"]
+        PARSER --> RCA["Advanced RCA & Remediation Engine"]
+    end
+
+    subgraph UI ["Interactive Streamlit Dashboard (Port 8501)"]
+        LGBM --> DASH["Streamlit Glassmorphic Dashboard"]
+        SHAP --> DASH
+        IMPACT --> DASH
+        LOG_MODELS --> DASH
+        RCA --> DASH
+        DASH --> USER((Software Engineer))
+    end
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                  Streamlit Dashboard (Port 8501)                │
-│                                                                 │
-│  ┌──────────────────────┐         ┌──────────────────────┐     │
-│  │   Workflow 1:        │         │   Workflow 2:        │     │
-│  │ Metadata + Graph RCA │         │  Log Analysis        │     │
-│  └──────────────────────┘         └──────────────────────┘     │
-└──────────────┬──────────────────────────────────┬───────────────┘
-               │                                  │
-               v                                  v
-    ┌──────────────────────┐           ┌──────────────────────┐
-    │ ORC Backend          │           │ Log Pipeline API     │
-    │ (Port 8000)          │           │ (Port 8000)          │
-    │                      │           │                      │
-    │ • Prediction         │           │ • Log Ingestion      │
-    │ • SHAP Explainers    │           │ • Classification     │
-    │ • Graph Sync         │           │ • RCA Analysis       │
-    └──────────────────────┘           └──────────────────────┘
-               │                                  │
-       ┌───────┴──────┬──────────┐               │
-       │              │          │               │
-       v              v          v               v
-   ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐
-   │Metadata- │  │graph-doc-│  │LightGBM  │  │BiLSTM v2 │
-   │Pipeline  │  │gen-main  │  │+SVM+LR   │  │(PyTorch) │
-   │(Metadata)│  │(Neo4j)   │  │Models    │  │Models    │
-   └──────────┘  └──────────┘  └──────────┘  └──────────┘
+
+---
+
+## 5. Technology Stack
+
+| Layer | Technologies & Libraries |
+| :--- | :--- |
+| **Backend Services** | Python 3.11 / 3.12, FastAPI, Uvicorn, Pydantic v2, Requests, SQLite |
+| **Frontend UI** | Streamlit 1.58+, Streamlit Cytoscape, Plotly, HTML5/CSS3 Custom Components |
+| **Graph Database** | Neo4j Community Server 5.25.1, Neo4j Python Driver, Cypher Query Language |
+| **Machine Learning** | LightGBM, Scikit-Learn, PyTorch 2.4+, Joblib, NumPy, Pandas |
+| **Explainable AI (XAI)** | SHAP (TreeExplainer, KernelExplainer), Matplotlib |
+| **Static Code Analysis** | Python `ast` module, GitPython, PyDriller |
+| **CI/CD Integration** | GitHub Actions, ngrok Tunneling, GitHub REST API v3 |
+| **Testing & Quality** | Pytest, Unittest, Flake8, Black |
+
+---
+
+## 6. Workflow 1: Pre-Push Metadata Prediction & Graph Blast Radius
+
+Workflow 1 operates **before code is pushed** to GitHub. It prevents pipeline failures before any runner starts.
+
+```mermaid
+flowchart LR
+    A["Target Repo + Commit SHA"] --> B{"Is Commit Pushed?"}
+    B -->|Yes| C["Fetch via GitHub API / Cache"]
+    B -->|No / Local| D["Inspect Local Working Tree"]
+    C --> E["Extract 38 Features"]
+    D --> E
+    E --> F["LightGBM Calibrated Inference"]
+    F --> G["Failure Risk %"]
+    F --> H["TreeSHAP Attribution"]
+    A --> I["AST Code Extraction"]
+    I --> J["Query Neo4j Graph"]
+    J --> K["Downstream Callers & Blast Radius"]
+    G --> L["Unified Risk Dashboard"]
+    H --> L
+    K --> L
+```
+
+### Key Steps in Workflow 1
+1. **Target Identification:** Accepts a repository identifier (`owner/repo`) and a commit SHA or uncommitted local HEAD.
+2. **Local Commit Safety:** When analyzing unpushed commits, the orchestrator inspects the working copy using git index references without modifying or stashing the user's active code changes.
+3. **38-Feature Vector Generation:** Extracts git churn (lines added, deleted, files modified, test-to-source churn ratio), commit history (previous build status, author frequency), repository age, and SLOC density.
+4. **LightGBM Calibrated Inference:** Passes the 38-feature vector into Platt-calibrated LightGBM (1,000 estimators) to produce an authoritative failure probability.
+5. **TreeSHAP Attribution:** Calculates local SHAP values in under 5 ms, isolating the top 3 primary risk drivers (e.g., disproportionate source-to-test churn ratio, low previous build success rate).
+6. **AST Graph Traversal & Blast Radius:** Parses modified Python modules using the abstract syntax tree, maps class definitions, method calls, and imports into Neo4j, and calculates a normalized blast radius score ($0.0 - 1.0$) representing potential downstream damage.
+
+---
+
+## 7. Workflow 2: Real-Time CI/CD Log Streaming & Assisted RCA
+
+Workflow 2 operates **during and after pipeline execution**. It monitors runner logs in real time and pinpoints root causes.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Runner as GitHub Actions Runner
+    participant Forwarder as Log Forwarder / CLI
+    participant Backend as FastAPI Backend (:8000)
+    participant ML as Runtime ML Models
+    participant Parser as Parser V2 & RCA
+    participant UI as Streamlit Dashboard (:8501)
+
+    Runner->>Forwarder: Execute pipeline command (pytest / build)
+    Forwarder->>Backend: POST /api/demo/runs (Register handshake)
+    loop Active Execution (25%, 50%, 75%, 100%)
+        Runner->>Forwarder: Capture stdout / stderr chunks
+        Forwarder->>Backend: POST /api/demo/runs/{id}/logs
+        Backend->>ML: Incremental inference (LR / SVM / BiLSTM)
+        ML-->>Backend: Probability & Risk Tier
+        Backend-->>UI: Live telemetry stream & checkpoint gauge
+    end
+    Runner->>Forwarder: Process completed / failed (exit code)
+    Forwarder->>Backend: POST final status & complete log
+    Backend->>Parser: Extract structured facts & stack traces
+    Parser->>RCA: Execute 5-category causal attribution
+    RCA-->>Backend: Causal summary & copyable remediation commands
+    Backend-->>UI: Display Final Assessment & Root Cause Card
+```
+
+### Key Steps in Workflow 2
+1. **Telemetry Handshake:** When GitHub Actions starts a job, the forwarder initializes an authenticated session on the backend.
+2. **Chunked Streaming:** Standard output and standard error are captured, sanitized, buffered, and pushed via HTTP.
+3. **Multi-Horizon Checkpoints:** Telemetry is classified at 25% (setup), 50% (dependencies), 75% (tests), and 100% (final) milestones.
+4. **Parser V2 Fact Extraction:** Cleans noise, identifies failing steps, matches regex signatures, and captures exit codes.
+5. **RCA Attribution & Remediation:** Categorizes failures into Syntax, Dependency, Unit Test, Timeout, Environment, or Configuration issues, outputting specific copy-paste fix commands.
+
+---
+
+## 8. Dual-Workflow Synergy: Shift-Left Prevention vs. Runtime Diagnosis
+
+Both workflows operate at distinct stages of development, providing defense-in-depth across the CI/CD lifecycle:
+
+| Dimension | Workflow 1: Pre-Push Metadata & Graph RCA | Workflow 2: Runtime Telemetry & Log RCA |
+| :--- | :--- | :--- |
+| **Execution Point** | Before `git push` (Local IDE / Staging) | During and after `git push` (CI Runner) |
+| **Primary Input** | Git churn, repo metadata, Python AST | Live stdout/stderr runner log chunks |
+| **Core Question** | *"Is this commit safe to push, and what could it break?"* | *"What failed during execution, and how do I fix it?"* |
+| **Primary Model** | Calibrated LightGBM (38 features) | TF-IDF + Logistic Regression / LinearSVM / BiLSTM |
+| **Explainability** | Local TreeSHAP values (Top-3 drivers) | Parser V2 structured facts, exit codes, regex evidence |
+| **Architectural Insight**| Neo4j knowledge graph topology & blast radius | Step execution sequence, runner environment details |
+| **Latency** | $< 15\text{ ms}$ inference | Progressive 2-second streaming updates |
+| **Actionable Output** | Warning before committing / blast radius visualization | Actionable bash commands to resolve broken builds |
+
+---
+
+## 9. Machine Learning Methodology & Architectures
+
+### Module I: Pre-Build Metadata Model (LightGBM)
+- **Algorithm:** Gradient Boosted Decision Trees (LightGBM `LGBMClassifier`)
+- **Estimators:** 1,000 trees, maximum depth 12, 127 leaves, learning rate 0.05
+- **Features:** 38 numerical and categorical features across churn, code complexity, team social metrics, and CI build history.
+- **Probability Calibration:** Post-processed using Platt Scaling (sigmoid calibration) to ensure predicted probabilities match real failure frequencies.
+
+### Module II: Runtime Log Classification Models
+- **TF-IDF + Logistic Regression (Production Champion):**
+  - Uses word and character n-gram tokenization with sub-millisecond CPU latency ($< 0.5\text{ ms}$).
+  - Exceptionally well-calibrated probabilities ($ECE = 3.82\%$).
+- **TF-IDF + Linear Support Vector Classifier (LinearSVC):**
+  - Optimized hinge loss maximizing geometric separation between passing and failing log trajectories.
+- **BiLSTM v2 Deep Learning Architecture (PyTorch):**
+  - Two-stage bidirectional LSTM with dynamic `head=192 / tail=576` token windowing (768 total tokens).
+  - Includes a 1D Convolutional Stem and attention pooling with length masking.
+
+---
+
+## 10. SHAP Model Explainability
+
+To ensure machine learning predictions are interpretable to engineers, the platform integrates **TreeSHAP**:
+
+- **Local Feature Attribution:** Computes exact additive feature contributions for every single analyzed commit:
+  $$\text{Prediction} = \phi_0 + \sum_{i=1}^{38} \phi_i$$
+  where $\phi_0$ is the base expected value and $\phi_i$ is the contribution of feature $i$.
+- **High-Risk Waterfall Plots:** Surfaces the top positive risk contributors (e.g., large test churn drop, high code churn density) and mitigators (e.g., long repository history, core committer status).
+- **Global Beeswarm Summary:** Displays directional impact of features across the entire training corpus.
+
+---
+
+## 11. AST Source-Code Analysis & Neo4j Knowledge Graph
+
+The `graph-doc-gen` engine performs deep static code inspection:
+
+```mermaid
+graph TD
+    MOD["Node: Module (path, sloc)"] -->|DEFINES| CLS["Node: Class (name)"]
+    CLS -->|DEFINES| FUNC["Node: Function / Method (name, args)"]
+    MOD -->|DEFINES| FUNC
+    FUNC -->|CALLS| CALL["Target Function"]
+    MOD -->|IMPORTS| IMP["Imported Module"]
+```
+
+### Blast Radius & Topological Impact Scoring
+When a developer modifies a file or function, the system queries Neo4j using recursive Cypher traversals:
+- **Upstream Callers:** Identifies all functions directly or indirectly invoking the modified symbol.
+- **Dependency Depth:** Measures the longest directed acyclic path from the modified node to downstream leaves.
+- **Impact Score Calculation:**
+  $$\text{Impact Score} = \min\left(1.0, \, 0.4 \cdot \frac{N_{\text{affected}}}{N_{\text{total}}} + 0.3 \cdot \frac{D_{\text{max}}}{10} + 0.3 \cdot C_{\text{centrality}}\right)$$
+- **Interactive Visualization:** Streamlit renders an interactive Cytoscape graph highlighting modified nodes in red, direct dependencies in orange, and unaffected nodes in blue.
+
+---
+
+## 12. Parser V2 & Runtime Failure Classification
+
+Raw CI logs contain excessive noise. **Parser V2** scrubs and transforms logs into actionable facts:
+
+1. **Sanitization:** Removes ANSI color codes, stripped runner prefixes, ISO timestamps, and ephemeral container hashes.
+2. **Milestone Extraction:** Detects pipeline phases (`setup`, `dependencies`, `compilation`, `test`, `teardown`).
+3. **Structured Failure Taxonomy (F1 – F7):**
+   - **F1: Infrastructure & Runner Glitches:** Hosted agent termination, disk full, memory exhaustion.
+   - **F2: Package & Dependency Failures:** Unresolvable requirements, wheel compilation errors, 404 package indices.
+   - **F3: Syntax & Static Lint Errors:** Python `SyntaxError`, `IndentationError`, missing imports.
+   - **F4: Unit Test & Pytest Assertions:** Assertion failure, mock mismatch, expected exceptions.
+   - **F5: Timeouts & Deadlocks:** Exceeded maximum step duration, locked database connections.
+   - **F6: Network & Remote Service Timeouts:** Connection refused, HTTP 502/503 from external APIs.
+   - **F7: Build & Configuration Mismatches:** Missing `pytest.ini`, unsupported Python runtime version.
+
+---
+
+## 13. Root Cause Analysis (RCA) & Remediation Engine
+
+Once a failure signature is extracted, the RCA engine synthesizes evidence into a diagnosis:
+
+- **Failure Summary:** Human-readable explanation of why the build failed.
+- **Failed Step & Exit Code:** Precise location and numeric status code.
+- **Causal Evidence Snippet:** Extracted lines from the log isolating the error.
+- **Actionable Remediation Commands:** Ready-to-copy shell commands to fix the issue locally.
+- **Prevention Best Practices:** Guidance on how to avoid recurrence in future sprints.
+
+---
+
+## 14. Repository Directory Structure
+
+```text
+AI-Powered-CI-CD-Failure-Predictor-and-RCA/
+├── .gitignore                                 # Comprehensive exclusion rules
+├── README.md                                  # Complete system documentation
+├── QUICKSTART.md                              # 10-minute setup guide
+├── SETUP_CHECKLIST.md                         # Verification checklist
+├── inspect_run.py                             # CLI telemetry inspection tool
+│
+├── logpipeline/                               # MODULE II: Unified Backend API
+│   ├── src/
+│   │   ├── api/                               # FastAPI endpoints (main.py, demo_router.py)
+│   │   ├── parser/                            # Parser V2 log sanitizer & extractor
+│   │   ├── prediction/                        # Model loaders & evidence analyzers
+│   │   ├── rca/                               # Advanced RCA & remediation engine
+│   │   ├── orchestrator/                      # Runtime tracker & simulation engine
+│   │   └── integration/                       # CI runner forwarders & GitHub Actions
+│   │       └── github_actions/
+│   │           ├── log_forwarder.py           # Real-time stdout/stderr streamer
+│   │           ├── report_checkpoint.py       # Checkpoint milestone forwarder
+│   │           └── reusable_live_monitor.yml  # Reusable GitHub Actions workflow
+│   ├── models/                                # Trained model artifacts (LR, SVM, BiLSTM)
+│   ├── data/                                  # Log database, demo runs & benchmarks
+│   ├── docs/                                  # Model evaluation reports & screenshots
+│   ├── tests/                                 # Backend unit & integration test suites
+│   ├── requirements.txt                       # Backend Python dependencies
+│   └── .env.example                           # Template environment configuration
+│
+├── streamlit-dashboard/                       # Interactive User Interface
+│   ├── app.py                                 # Main Streamlit application entry point
+│   ├── src/
+│   │   ├── backend/                           # API handlers, GitHub client, Neo4j driver
+│   │   ├── state/                             # Session state & persistence managers
+│   │   └── ui/                                # Workflow 1 & Workflow 2 UI components
+│   ├── tests/                                 # UI regression tests (196 passing tests)
+│   ├── requirements.txt                       # Dashboard Python dependencies
+│   └── .env.example                           # Dashboard environment template
+│
+├── Metadata-Pipeline-main/                    # MODULE I: Metadata Prediction Pipeline
+│   ├── Metadata Model/                        # LightGBM training, calibration & SHAP
+│   │   ├── Metadata Model Gen/                # Training, audit & reporting scripts
+│   │   └── Models/run_20260926_013515/        # Production calibrated model artifacts
+│   ├── Metadata_Extractor/                    # 38-feature extraction from git commits
+│   ├── Inference_Engine/                      # Pre-push prediction inference service
+│   └── requirements.txt                       # Feature extraction dependencies
+│
+├── graph-doc-gen-main/                        # AST Parsing & Code Knowledge Graph
+│   ├── code_parser/                           # AST visitor, class/func extractor
+│   ├── database/                              # Neo4j client & Cypher queries
+│   ├── maintenance/                           # Diff engine & graph synchronizer
+│   └── requirements.txt                       # Graph parser dependencies
+│
+└── orc/                                       # Orchestration Engine
+    ├── src/                                   # Workflow 1 orchestration & checkpoints
+    ├── tests/                                 # Orchestration unit tests
+    └── requirements.txt                       # Orchestrator dependencies
 ```
 
 ---
 
-## 📦 Prerequisites & Requirements
+## 15. Prerequisites & System Requirements
 
-### System Requirements
-- **Python**: 3.8 or higher
-- **Git**: For cloning repositories
-- **npm/Node.js**: Optional (for graph visualization)
-- **Neo4j**: Database for code graph storage (optional but recommended)
-
-### Required APIs/Services
-- **GitHub Token** (PAT): For accessing repository metadata via API
-- **Neo4j Instance**: For graph database (local or cloud)
-- **Docker** (optional): For running Neo4j in container
-
-### Storage Space
-- Minimum: 500MB for Python dependencies
-- Recommended: 2GB for models, cache, and data
-- Optional: 1-5GB for Neo4j database
+- **Operating System:** Windows 10/11, Ubuntu 20.04/22.04 LTS, or macOS 12+
+- **Python:** Version 3.11 or 3.12 (Python 3.12 recommended)
+- **Git:** Version 2.30+
+- **Neo4j Database:** Version 5.15+ (Community or Enterprise). Local install or Docker container.
+- **Memory (RAM):** 8 GB minimum (16 GB recommended for running Neo4j and PyTorch models simultaneously)
+- **Disk Space:** 5 GB free disk space for dependencies, models, and graph database storage.
 
 ---
 
-## 🚀 Installation
+## 16. Installation & Environment Setup
 
-### Step 1: Clone the Repository
-
+### 1. Clone the Repository
 ```bash
-# Navigate to your projects directory
-cd /path/to/projects
-
-# Clone/download all components (they should already be in finaltest)
-# Ensure you have these directories:
-# - streamlit-dashboard/
-# - orc/
-# - logpipeline/
-# - Metadata-Pipeline-main/
-# - graph-doc-gen-main/
+git clone https://github.com/Aditya-C-S/AI-Powered-CI-CD-Failure-Predictor-and-RCA.git
+cd AI-Powered-CI-CD-Failure-Predictor-and-RCA
 ```
 
-### Step 2: Set Up Virtual Environment
-
+### 2. Create and Activate Virtual Environment
 ```bash
-# Navigate to streamlit-dashboard
-cd streamlit-dashboard
-
-# Create virtual environment
+# Windows (PowerShell)
 python -m venv venv
+.\venv\Scripts\Activate.ps1
 
-# Activate virtual environment
-# Windows:
-venv\Scripts\activate
-# macOS/Linux:
+# Linux / macOS
+python3 -m venv venv
 source venv/bin/activate
 ```
 
-### Step 3: Install Dependencies
-
+### 3. Install Dependencies
+Install dependencies across all subsystems:
 ```bash
-# Install Streamlit dashboard dependencies
-pip install -r requirements.txt
+# Install Unified Backend dependencies
+pip install -r logpipeline/requirements.txt
 
-# Install ORC dependencies (from orc directory)
-cd ../orc
-pip install -r requirements.txt
+# Install Dashboard dependencies
+pip install -r streamlit-dashboard/requirements.txt
 
-# Install logpipeline dependencies (from logpipeline directory)
-cd ../logpipeline
-pip install -r requirements.txt
-
-# Install graph-doc-gen dependencies (if using Neo4j features)
-cd ../graph-doc-gen-main
-pip install -r requirements.txt
-```
-
-### Step 4: Set Up Environment Variables
-
-Create `.env` files in each component directory:
-
-#### streamlit-dashboard/.env
-```env
-# GitHub Configuration
-GITHUB_TOKEN=your_github_pat_token_here
-
-# ORC Backend
-ORC_API_URL=http://localhost:8000
-
-# Log Pipeline Backend
-LOG_PIPELINE_API_URL=http://localhost:8001
-
-# Neo4j (optional)
-NEO4J_URI=bolt://localhost:7687
-NEO4J_USER=neo4j
-NEO4J_PASSWORD=your_password
-NEO4J_DATABASE=graphdoc
-```
-
-#### orc/.env
-```env
-GITHUB_TOKEN=your_github_pat_token_here
-NEO4J_URI=bolt://localhost:7687
-NEO4J_USER=neo4j
-NEO4J_PASSWORD=your_password
-NEO4J_DATABASE=graphdoc
-INVESTIGATION_THRESHOLD=0.50
-MAX_RETRIES=3
-RETRY_BACKOFF_SECONDS=2.0
-```
-
-#### logpipeline/.env
-```env
-GITHUB_TOKEN=your_github_pat_token_here
-LOG_PIPELINE_DEBUG=false
-ML_MODEL_PATH=models/
-DATABASE_URL=sqlite:///./data/pipeline.db
-```
-
-### Step 5: Set Up Neo4j (Optional but Recommended)
-
-**Option A: Docker**
-```bash
-docker run -d \
-  -p 7687:7687 \
-  -p 7474:7474 \
-  -e NEO4J_AUTH=neo4j/password \
-  neo4j:5.15
-```
-
-**Option B: Local Installation**
-Download from https://neo4j.com/download/ and follow installation guide
-
----
-
-## ⚙️ Configuration
-
-### GitHub Token Setup
-
-1. Go to GitHub Settings → Developer settings → Personal access tokens
-2. Create new token with scopes:
-   - `repo` (Full control of private repositories)
-   - `read:org` (Read organization data)
-3. Copy token and add to `.env` files
-
-### Streamlit Configuration
-
-Edit `streamlit-dashboard/.streamlit/config.toml`:
-
-```toml
-[theme]
-primaryColor = "#FF6B6B"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F0F2F6"
-textColor = "#262730"
-font = "sans serif"
-
-[server]
-port = 8501
-headless = true
-runOnSave = true
-
-[logger]
-level = "info"
-```
-
-### Neo4j Connection
-
-```cypher
-# Test connection:
-# In Neo4j Browser, run:
-RETURN "Connected to Neo4j" as status;
+# Install Metadata Pipeline & Graph dependencies
+pip install -r Metadata-Pipeline-main/requirements.txt
+pip install -r graph-doc-gen-main/requirements.txt
+pip install -r orc/requirements.txt
 ```
 
 ---
 
-## ▶️ Running the Project
+## 17. Configuration & Environment Variables
 
-### Quick Start (All Components)
+Copy the provided `.env.example` templates to `.env`:
 
 ```bash
-# Terminal 1: Start Neo4j (if using Docker)
-docker run -d -p 7687:7687 -p 7474:7474 -e NEO4J_AUTH=neo4j/password neo4j:5.15
+cp logpipeline/.env.example logpipeline/.env
+cp streamlit-dashboard/.env.example streamlit-dashboard/.env
+```
 
-# Terminal 2: Start Log Pipeline API
+### Key Configuration Variables
+
+| Variable | Description | Example / Default |
+| :--- | :--- | :--- |
+| `BACKEND_URL` | Base URL of the FastAPI Backend API | `http://localhost:8000` |
+| `GITHUB_TOKEN` | GitHub Personal Access Token (for commit metadata & API queries) | `ghp_xxxxxxxxxxxxxxxxxxxx` |
+| `NEO4J_URI` | Bolt connection URI for Neo4j database | `bolt://localhost:7687` |
+| `NEO4J_USER` | Username for Neo4j authentication | `neo4j` |
+| `NEO4J_PASSWORD` | Password for Neo4j authentication | `password` |
+| `NEO4J_DATABASE` | Target database name in Neo4j | `neo4j` |
+| `DEMO_API_KEY` | Shared secret key for authenticating runner log streaming | `demo_api_key_123` |
+
+---
+
+## 18. Starting the FastAPI Unified Backend
+
+The FastAPI backend powers both the runtime telemetry ingestion and metadata endpoints:
+
+```bash
+# From the repository root:
 cd logpipeline
-python -m uvicorn src.api.main:app --host 0.0.0.0 --port 8001 --reload
+python -m uvicorn src.api.main:app --host 0.0.0.0 --port 8000 --reload
+```
 
-# Terminal 3: Start ORC Backend (optional, if needed)
-cd orc
-python -m uvicorn src.orchestrator:app --host 0.0.0.0 --port 8000 --reload
+Verify backend health:
+```bash
+curl http://localhost:8000/health
+# Expected Response: {"status":"healthy","service":"FastAPI","version":"2.0"}
+```
 
-# Terminal 4: Start Streamlit Dashboard
+---
+
+## 19. Starting the Streamlit Interactive Dashboard
+
+Launch the dashboard in a separate terminal:
+
+```bash
+# From the repository root:
 cd streamlit-dashboard
-streamlit run app.py
+streamlit run app.py --server.port 8501
 ```
 
-### Dashboard-Only (Minimal Setup)
+Access the dashboard in your browser at: **`http://localhost:8501`**
 
-```bash
-# If backend APIs already running
-cd streamlit-dashboard
-streamlit run app.py
+---
+
+## 20. GitHub Actions Integration & Telemetry Forwarding
+
+To monitor real GitHub Actions pipelines, add telemetry forwarding to your workflow YAML:
+
+### Method A: Reusable Workflow Integration
+Use the included workflow at `logpipeline/src/integration/github_actions/reusable_live_monitor.yml`:
+
+```yaml
+name: Test Suite with Failure Intelligence
+on: [push, pull_request]
+
+jobs:
+  test:
+    uses: Aditya-C-S/AI-Powered-CI-CD-Failure-Predictor-and-RCA/.github/workflows/reusable_live_monitor.yml@main
+    with:
+      command: 'pytest tests/ -v'
+      step_name: 'Unit Tests'
+      stage: 'test'
+      runtime_model: 'logistic_regression'
+    secrets:
+      BACKEND_URL: ${{ secrets.BACKEND_URL }}
+      DEMO_API_KEY: ${{ secrets.DEMO_API_KEY }}
 ```
 
-Dashboard will open at: **http://localhost:8501**
+### Method B: Checkpoint Telemetry Script
+Use `report_checkpoint.py` directly inside existing build steps:
 
-### Testing Individual Components
+```yaml
+- name: Execute Pytest Suite
+  run: |
+    pytest tests/ -v 2>&1 | tee /tmp/pytest.log
+  continue-on-error: true
 
-```bash
-# Test streamlit-dashboard
-cd streamlit-dashboard
-pytest tests/
-
-# Test ORC
-cd orc
-pytest tests/
-
-# Test logpipeline
-cd logpipeline
-pytest tests/
+- name: Stream Milestone to Predictor
+  if: always()
+  run: |
+    python logpipeline/src/integration/github_actions/report_checkpoint.py \
+      --depth 75 \
+      --step-name "Pytest Suite" \
+      --stage "test" \
+      --log-file "/tmp/pytest.log"
 ```
 
 ---
 
-## 📁 Project Structure
+## 21. Step-by-Step Usage Guide
 
-### Streamlit Dashboard
+### Using Workflow 1: Pre-Push Commit Analysis
+1. Open the dashboard at `http://localhost:8501`.
+2. Select **Workflow 1: Metadata + Graph RCA** from the sidebar.
+3. Enter your repository (e.g. `Aditya-C-S/demo-order-service`) and commit SHA (or leave empty to analyze local unpushed changes).
+4. Click **Run Pre-Push Prediction**.
+5. Inspect:
+   - **Failure Probability Gauge:** High, Medium, or Low risk badge.
+   - **SHAP Waterfall Plot:** Key factors driving the prediction.
+   - **Neo4j Dependency Graph:** Interactive visualizer displaying affected modules and downstream call chains.
+   - **Blast Radius Score:** Quantitative impact metric ($0.0 - 1.0$).
 
-```
-streamlit-dashboard/
-├── app.py                          # Main entry point
-├── requirements.txt                # Dependencies
-├── .env                            # Configuration (create from .env.example)
-├── .streamlit/
-│   └── config.toml                # Streamlit settings
-├── src/
-│   ├── state/
-│   │   └── session.py             # Session state management
-│   ├── ui/
-│   │   ├── input_section.py       # Repo + SHA input
-│   │   ├── workflow1.py           # Metadata + Graph analysis
-│   │   ├── workflow2.py           # Log analysis
-│   │   ├── layout.py              # UI layout
-│   │   └── sidebar.py             # Sidebar components
-│   └── __init__.py
-└── tests/
-    ├── test_workflows.py
-    └── test_integration.py
-```
-
-### ORC (Orchestration)
-
-```
-orc/
-├── src/
-│   ├── main.py                    # CLI entry
-│   ├── orchestrator.py            # Main orchestration logic
-│   ├── adapters/
-│   │   ├── graph_adapter.py       # Neo4j integration
-│   │   └── metadata_adapter.py    # Metadata extraction
-│   ├── models/
-│   │   └── prediction_result.py   # Data models
-│   └── storage/
-│       └── checkpoint_manager.py  # State persistence
-├── requirements.txt
-└── .env
-```
-
-### Log Pipeline
-
-```
-logpipeline/
-├── src/
-│   ├── api/
-│   │   ├── main.py               # FastAPI app
-│   │   └── routes/               # API endpoints
-│   ├── models/
-│   │   ├── bilstm_v2.py          # BiLSTM model
-│   │   ├── svm_model.py          # SVM model
-│   │   └── logistic_regression.py # LR model
-│   ├── parser/
-│   │   └── log_parser.py         # Log parsing logic
-│   └── orchestrator/
-│       └── runtime_tracker.py    # Model inference
-├── requirements.txt
-└── data/
-    ├── models/                   # Trained model files
-    ├── processed/                # Processed data
-    └── demo_runs/                # Demo analysis results
-```
-
-### Graph Doc Gen
-
-```
-graph-doc-gen-main/
-├── code_parser/
-│   └── extractor.py              # AST parsing
-├── database/
-│   └── neo4j_client.py           # Neo4j interface
-├── maintenance/
-│   ├── diff_agent.py             # Git diff analysis
-│   └── git_utils.py              # Git operations
-└── requirements.txt
-```
+### Using Workflow 2: Real-Time Log Monitoring & RCA
+1. Select **Workflow 2: Log Pipeline Analysis** from the sidebar.
+2. Select or enter the monitored repository.
+3. The dashboard connects via an isolated background poller (`@st.fragment`). When a GitHub Actions workflow executes, the runner automatically connects and streams log chunks.
+4. Watch the progress bar advance through 25%, 50%, 75%, and 100% checkpoints with live ML probability updates.
+5. When the build concludes, view the **Final Root Cause & Remediation Card**, complete with extracted stack traces, failed step identification, and copyable bash fixes.
 
 ---
 
-## 🔄 How It Works
+## 22. Empirical Evaluation & Verified Benchmarks
 
-### Workflow 1: Metadata + Graph RCA
+> **Scientific Integrity Notice:** All metrics documented below were measured on held-out, leak-free test sets. Offline evaluation metrics must not be confused with individual demonstration runs or RCA confidence scores.
 
-1. **Input**: GitHub repo (owner/repo) + commit SHA
-2. **Metadata Extraction**: Extracts commit metadata, file changes, blame history
-3. **Prediction**: Runs 3 ML models on extracted features
-4. **SHAP Analysis**: Explains which features contribute to failure prediction
-5. **Graph Sync**: Parses code and syncs Neo4j knowledge graph
-6. **RCA**: Analyzes changed files and their dependencies
-7. **Output**: Risk score, SHAP drivers, suspicious files, remediation suggestions
+### 1. Pre-Build Metadata Model (LightGBM)
+Evaluated on **137,975 held-out test build events** (from 919,833 deduplicated TravisTorrent builds):
 
-**Time**: ~2-10 seconds depending on repo size
+| Metric | Raw LightGBM | Calibrated (Platt Sigmoid) | Benchmark Significance |
+| :--- | :---: | :---: | :--- |
+| **ROC-AUC** | 0.8579 | **0.8579** | Invariant under monotonic calibration |
+| **PR-AUC** | 0.7449 | **0.7449** | Strong retrieval on minority failure class |
+| **Brier Score** | 0.1170 | **0.1160** | Statistically significant calibration improvement |
+| **Expected Calibration Error ($ECE$)** | 2.38% | **0.52%** | True probabilities accurately reflect actual risk |
+| **Matthews Correlation Coeff. ($MCC$)** | 0.5361 | **0.5425** | High overall classification quality |
+| **Inference Latency** | $< 3.5\text{ ms}$ | $< 3.5\text{ ms}$ | Suitable for zero-latency pre-commit hooks |
 
-### Workflow 2: Log Analysis
+### 2. Runtime Log Classification Models (Task A: Binary Failure Prediction)
+Evaluated on group-disjoint, leak-free test sets (1,072 snapshots per visibility depth):
 
-1. **Input**: GitHub repo + commit SHA
-2. **Auto-Detection**: Finds GitHub Actions workflows for commit
-3. **Log Retrieval**: Fetches logs from GitHub Actions API
-4. **Log Parsing**: Extracts errors, warnings, and patterns
-5. **Classification**: Categorizes failure type (Syntax, Dependency, Test, Timeout)
-6. **RCA**: Provides root cause explanation
-7. **Remediation**: Suggests fixes and prevention strategies
-8. **Output**: Error analysis, RCA findings, suggested commands
+| Model Architecture | Log Depth | Test F1 (Failure) | Precision | Recall | PR-AUC | ROC-AUC | Latency (CPU) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **TF-IDF + Logistic Regression** | **25%** | **0.9719** | 0.9465 | 0.9987 | 0.9917 | 0.9869 | **< 0.5 ms** |
+| TF-IDF + Logistic Regression | **50%** | **0.9719** | 0.9465 | 0.9987 | 0.9917 | 0.9869 | **< 0.8 ms** |
+| TF-IDF + Logistic Regression | **75%** | **0.9730** | 0.9487 | 0.9987 | 0.9928 | 0.9886 | **< 1.3 ms** |
+| TF-IDF + Logistic Regression | **100%** | **0.9760** | 0.9544 | 0.9987 | 0.9945 | 0.9912 | **< 1.9 ms** |
+| **TF-IDF + LinearSVC** | **25%** | **0.9719** | 0.9465 | 0.9987 | N/A | N/A | **< 0.3 ms** |
+| TF-IDF + LinearSVC | **100%** | **0.9760** | 0.9544 | 0.9987 | N/A | N/A | **< 1.9 ms** |
+| **BiLSTM v2 (Attention Pooling)** | **25%** | **0.9680** | 0.9420 | 0.9950 | 0.9880 | 0.9820 | 11.4 ms |
+| BiLSTM v2 (Attention Pooling) | **100%** | **0.9740** | 0.9510 | 0.9970 | 0.9920 | 0.9890 | 11.4 ms |
 
-**Time**: Real-time as logs arrive, updates as build progresses
-
----
-
-## ✨ Features & Capabilities
-
-### Prediction Features
-- ✅ Multi-model ensemble predictions (Logistic Regression, SVM, BiLSTM)
-- ✅ Progressive inference at 25%, 50%, 75%, 100% log depth
-- ✅ Real-time risk scoring and early warning system
-- ✅ SHAP explainability for model predictions
-
-### Analysis Features
-- ✅ Automatic log ingestion from GitHub Actions
-- ✅ Structured error pattern detection
-- ✅ 5-category RCA (Syntax, Dependency, Test, Timeout, Fallback)
-- ✅ Neo4j knowledge graph with blast radius analysis
-- ✅ Commit provenance tracking
-
-### Remediation Features
-- ✅ Copyable terminal commands for fixes
-- ✅ Configuration suggestions with explanations
-- ✅ Best practices and prevention strategies
-- ✅ Links to documentation and resources
-
-### Visualization Features
-- ✅ Interactive risk meters and gauges
-- ✅ Dependency graphs and topology visualization
-- ✅ SHAP waterfall plots
-- ✅ Timeline and progression indicators
-- ✅ Downloadable analysis reports
+### 3. Failure Category Diagnosis (Task B: 7-Category Rollup)
+- **F1 Syntax / Import Glitches:** F1 = 0.98+
+- **F2 Package / Dependency Errors:** F1 = 0.97+
+- **F3 Pytest / Unit Test Assertions:** F1 = 0.97+
+- **F4 Timeouts & Execution Deadlocks:** F1 = 0.96+
+- **F5 Container / Infrastructure Faults:** F1 = 0.95+
 
 ---
 
-## 🐛 Troubleshooting
+## 23. Demonstrations & Real-World Validation
 
-### Issue: "ModuleNotFoundError: No module named 'streamlit'"
+The platform has been validated against real GitHub repositories and controlled failure injections:
 
-**Solution**:
-```bash
-# Ensure virtual environment is activated
-# Windows:
-venv\Scripts\activate
-# macOS/Linux:
-source venv/bin/activate
-
-# Reinstall dependencies
-pip install -r requirements.txt
-```
-
-### Issue: "GitHub token not found"
-
-**Solution**:
-```bash
-# Create GitHub personal access token at:
-# https://github.com/settings/tokens
-
-# Add to .env file:
-echo "GITHUB_TOKEN=ghp_xxxxxxxxxxxx" >> .env
-```
-
-### Issue: "Neo4j connection refused"
-
-**Solution**:
-```bash
-# Start Neo4j (Docker)
-docker run -d -p 7687:7687 -e NEO4J_AUTH=neo4j/password neo4j:5.15
-
-# Or check if local Neo4j service is running
-# macOS: brew services start neo4j
-# Linux: sudo systemctl start neo4j
-# Windows: net start Neo4j
-```
-
-### Issue: "API Port Already in Use"
-
-**Solution**:
-```bash
-# Change port in command:
-streamlit run app.py --server.port=8502
-
-# Or kill existing process:
-# Windows: netstat -ano | findstr :8501 → taskkill /PID xxxxx
-# macOS/Linux: lsof -i :8501 → kill -9 xxxxx
-```
-
-### Issue: "Log Pipeline API Connection Timeout"
-
-**Solution**:
-```bash
-# Ensure Log Pipeline is running:
-cd logpipeline
-python -m uvicorn src.api.main:app --port 8001
-
-# Check if service is responsive:
-curl http://localhost:8001/health
-```
+1. **Pallets / Flask (`Aditya-C-S/flask`):**
+   - Verified on live GitHub Actions workflows.
+   - Tested intentional failure injections: controlled dependency resolution errors, syntax errors, and HEAD dispatch regressions.
+   - Demonstrated 100% accurate RCA identification with exact pytest stack trace extraction.
+2. **Order Processing Microservice (`Aditya-C-S/demo-order-service`):**
+   - End-to-end live testing with continuous stdout streaming over authenticated ngrok tunnels.
+   - Verified automated run discovery, instant UI transitions, and zero-flicker background polling via `st.fragment`.
+3. **Comprehensive Regression Suite:**
+   - 196 passing automated tests in `streamlit-dashboard/tests/test_dashboard_repair.py`, verifying terminal run stability, stage timeline reconciliation, and manual lock preservation.
 
 ---
 
-## 📞 Support & Contact
+## 24. Limitations & Future Roadmap
 
-For issues, questions, or suggestions:
+### Current Limitations
+- **Language Scope for AST Parsing:** The AST code graph engine currently supports Python source files. Multi-language repositories (Go, Rust, TypeScript) fall back to metadata and log parsing.
+- **Early-Depth Failure Categorization:** Categorizing the exact failure type at 25% log depth is challenging when setup logs have not yet emitted exception traces.
+- **External Network Dependency:** Live log streaming requires network connectivity between GitHub Actions runners and the backend API (or an active ngrok tunnel during local development).
 
-1. Check the **Troubleshooting** section above
-2. Review existing GitHub Issues
-3. Create a new Issue with:
-   - Steps to reproduce
-   - Error messages/logs
-   - System information (OS, Python version)
-   - Expected vs. actual behavior
-
----
-
-## 📄 License
-
-This project is part of the CI/CD Failure Predictor capstone project. All code is provided as-is for educational and research purposes.
+### Future Roadmap
+- [ ] Tree-sitter integration for multi-language AST extraction (JavaScript, TypeScript, Java, Go).
+- [ ] Automated Pull Request commenting bot that posts pre-push risk assessments and SHAP plots directly on GitHub PRs.
+- [ ] Generative LLM agent plugin for synthesizing multi-file code patches from RCA diagnoses.
+- [ ] Distributed log ingestion via Apache Kafka for massive multi-runner enterprise deployments.
 
 ---
 
-## 🎯 Quick Reference
+## 25. Team & Academic Credits
 
-| Task | Command |
-|------|---------|
-| Setup | `pip install -r requirements.txt` |
-| Start Dashboard | `streamlit run app.py` |
-| Start Log Pipeline | `python -m uvicorn src.api.main:app --port 8001` |
-| Run Tests | `pytest tests/ -v` |
-| View Logs | `tail -f streamlit.log` |
-| Format Code | `black src/` |
-| Check Health | `curl http://localhost:8501/health` |
+### Capstone Project Team
+- **Aditya C S** — Project Lead, Architecture, Early Failure Prediction Engine, Parser V2, RCA Engine, Web Dashboard, Neo4j Graph Integration
+- Final-Year Capstone Project &bull; Department of Computer Science and Engineering &bull; 2026
+
+### Acknowledgments
+- **PES University** — Department of Computer Science and Engineering for project guidance, compute infrastructure, and academic mentorship.
+- **TravisTorrent & GitHub Archive** — For public research datasets supporting empirical CI/CD defect modeling.
 
 ---
 
-## 📌 Version History
+## 26. License
 
-- **v1.0.0** (Current) - Production release with full integration
-- **v0.9.0** - Beta testing with core features
-- **v0.5.0** - Alpha release with basic workflows
-
----
-
-**Last Updated**: November 2026  
-**Maintainers**: Dhruv Hegde, Team  
-**Status**: ✅ Production Ready
+This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+All code is provided for educational, research, and production software engineering use.

@@ -21,7 +21,12 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.state.session import initialize_session_state
-from src.ui.input_section import render_input_section
+from src.ui.input_section import render_input_section, render_monitored_repo_sidebar
+import importlib
+import src.ui.workflow2
+import src.ui.live_progress
+importlib.reload(src.ui.live_progress)
+importlib.reload(src.ui.workflow2)
 from src.ui.workflow1 import render_workflow1
 from src.ui.workflow2 import render_workflow2
 
@@ -52,11 +57,6 @@ st.divider()
 # SIDEBAR - SHARED INPUT SECTION + PAGE SELECTOR
 # ============================================================================
 with st.sidebar:
-    st.markdown("## 📥 Analysis Input")
-    st.markdown("Enter the GitHub repository and commit SHA to analyze:")
-    render_input_section()
-    
-    st.divider()
     st.markdown("## 📄 Select Analysis Page")
     
     # Page selector radio button
@@ -66,6 +66,16 @@ with st.sidebar:
         label_visibility="collapsed",
         horizontal=False
     )
+    
+    st.divider()
+
+    if page == "Metadata + Graph RCA":
+        st.markdown("## 📥 Metadata Analysis Input")
+        st.markdown("Enter the GitHub repository and commit SHA to analyze:")
+        render_input_section()
+    else:
+        st.markdown("## 📡 Repository Monitoring")
+        render_monitored_repo_sidebar()
 
 # ============================================================================
 # PAGE ROUTING

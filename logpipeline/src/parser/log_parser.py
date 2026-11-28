@@ -68,6 +68,9 @@ _TIMEOUT_RE = re.compile(
     r"(?:##\[error\]The action '(?P<step>[^']+)' has timed out after (?P<dur>\d+(?:\.\d+)?) minutes"
     r"|The job running this workflow has timed out after (?P<dur2>\d+(?:\.\d+)?) minutes"
     r"|##\[error\]The operation was canceled because it has timed out"
+    r"|##\[error\]The operation was aborted due to timeout"
+    r"|The operation was aborted due to timeout"
+    r"|operation was aborted due to timeout"
     r"|has timed out after (?P<dur3>\d+(?:\.\d+)?) minutes)",
     re.IGNORECASE
 )
@@ -267,6 +270,7 @@ _NET_HTTP_GATEWAY_RE = re.compile(
     r"|502\s+Bad\s+Gateway"
     r"|503\s+Service\s+Unavailable"
     r"|504\s+Gateway\s+Time-out"
+    r"|Unexpected HTTP response:\s*(?:5\d\d|408)"
     r"|Server disconnected before response was received)",
     re.IGNORECASE
 )
@@ -1228,6 +1232,53 @@ def parse_log_text(
                     break
 
             confidence = 0.8
+
+    # -------------------------------------------------------------
+    # (E2) Check for Lint / Static Analysis / Security Failure
+    # Handles mypy, pre-commit (ruff/black/flake8), and zizmor
+    # -------------------------------------------------------------
+    if not detected_class and (record.exit_code not in (None, 0) or "##[error]" in text):
+        m_mypy = re.search(r"([^\s:]+\.py):(\d+):\s*error:\s*(.+)", clean_text)
+        m_typing_fail = re.search(r"\btyping:\s*FAIL code\s+(\d+)", clean_text)
+        m_precommit = re.search(r"\b([a-zA-Z0-9_\-]+)\.*(?:Failed|FAILED)\b", clean_text)
+        m_zizmor = re.search(r"\bzizmor\b", clean_text, re.IGNORECASE)
+
+        if m_mypy or m_typing_fail:
+            detected_class = "lint_typecheck_failure"
+            detected_subcat = "mypy_type_error"
+            if m_mypy:
+                record.file_path = m_mypy.group(1).strip()
+                record.line_number = int(m_mypy.group(2))
+                record.error_message = f"Mypy type error in {record.file_path}:{record.line_number}: {m_mypy.group(3).strip()}"
+                record.matched_line = m_mypy.group(0).strip()
+                evidence_lines.append(record.matched_line)
+            else:
+                record.error_message = "Static type check (mypy) failed with non-zero exit code"
+            record.error_type = detected_subcat
+            confidence = 0.95
+        elif m_precommit and ("pre-commit" in clean_text.lower() or "check" in clean_text.lower()):
+            detected_class = "lint_typecheck_failure"
+            detected_subcat = "pre_commit_hook_failure"
+            hook_name = m_precommit.group(1).strip()
+            record.error_message = f"Pre-commit hook failed: {hook_name}"
+            record.matched_line = m_precommit.group(0).strip()
+            record.error_type = detected_subcat
+            evidence_lines.append(record.matched_line)
+            confidence = 0.90
+        elif m_zizmor and ("security" in clean_text.lower() or "zizmor" in clean_text.lower()):
+            detected_class = "lint_typecheck_failure"
+            detected_subcat = "zizmor_security_finding"
+            record.error_message = "GitHub Actions security analysis with zizmor identified security policy findings"
+            record.error_type = detected_subcat
+            confidence = 0.90
+
+        if detected_class:
+            for step in reversed(step_sequence):
+                if any(kw in step.lower() for kw in ("lint", "type", "pre-commit", "zizmor", "test")):
+                    failed_step = step
+                    break
+            if not failed_step and step_sequence:
+                failed_step = step_sequence[-1]
 
     # -------------------------------------------------------------
     # (F) OS-level signal fallback / Unknown

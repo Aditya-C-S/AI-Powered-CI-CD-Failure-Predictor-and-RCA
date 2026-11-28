@@ -68,6 +68,17 @@ _CRITICAL_FAILURE_PATTERNS = [
     (re.compile(r"##\[error\]\s*Requirements installation failed", re.IGNORECASE), "pip_install_failed"),
     # Static validation failures
     (re.compile(r"##\[error\]\s*Static validation and import check failed", re.IGNORECASE), "static_validation_failed"),
+    # Infrastructure & Gateway Failures
+    (re.compile(r"##\[error\]\s*Unexpected HTTP response:\s*(?:5\d\d|408)", re.IGNORECASE), "http_gateway_error"),
+    (re.compile(r"##\[error\]\s*The operation was aborted due to timeout", re.IGNORECASE), "runner_timeout_aborted"),
+    (re.compile(r"Unexpected HTTP response:\s*(?:5\d\d|408)", re.IGNORECASE), "http_gateway_error"),
+    (re.compile(r"The operation was aborted due to timeout", re.IGNORECASE), "runner_timeout_aborted"),
+    (re.compile(r"\bThe action '[^']+' has timed out after", re.IGNORECASE), "runner_action_timeout"),
+    # Linter, Type-checker & Security Failures
+    (re.compile(r"([^\s:]+\.py):\d+:\s*error:\s*.+", re.IGNORECASE), "mypy_type_error"),
+    (re.compile(r"\btyping:\s*FAIL code\s+[1-9]\d*", re.IGNORECASE), "typing_failed"),
+    (re.compile(r"\b(?:black|flake8|ruff|mypy|check-yaml)\.*(?:Failed|FAILED)\b", re.IGNORECASE), "pre_commit_hook_failed"),
+    (re.compile(r"##\[error\]\s*zizmor", re.IGNORECASE), "zizmor_security_violation"),
     # Process exit code failures
     (re.compile(r"##\[error\]\s*Process (?:completed|exited|failed)(?: unexpectedly)? with exit code [1-9]\d*", re.IGNORECASE), "non_zero_exit_code"),
     (re.compile(r"Process exited unexpectedly with code [1-9]\d*", re.IGNORECASE), "non_zero_exit_code"),
@@ -213,13 +224,25 @@ class LogEvidenceAnalyzer:
                 for k in ("static_validation_failed", "syntax_error", "import_error")
             ) else 0
 
-            # D. Standalone process exit code failure (if not already part of test, dep, or static validation)
+            # D. Infrastructure & gateway failure events
+            infra_events = 1 if any(
+                k in s for s in failure_indicators
+                for k in ("http_gateway_error", "runner_timeout_aborted", "runner_action_timeout")
+            ) else 0
+
+            # E. Lint / typecheck / security failure events
+            lint_events = 1 if any(
+                k in s for s in failure_indicators
+                for k in ("mypy_type_error", "typing_failed", "pre_commit_hook_failed", "zizmor_security_violation")
+            ) else 0
+
+            # F. Standalone process exit code failure (if not already part of test, dep, static, infra, or lint)
             process_events = 0
-            if dep_events == 0 and static_events == 0 and test_events == 0:
+            if dep_events == 0 and static_events == 0 and test_events == 0 and infra_events == 0 and lint_events == 0:
                 if any("non_zero_exit_code" in s for s in failure_indicators):
                     process_events = 1
 
-            distinct_events = max(1, test_events + dep_events + static_events + process_events)
+            distinct_events = max(1, test_events + dep_events + static_events + infra_events + lint_events + process_events)
             base_score = 0.65
             score = min(0.75, base_score + 0.03 * (distinct_events - 1))
             summary = f"Failure evidence detected ({distinct_events} distinct event(s), {len(failure_indicators)} signal(s)): {failure_indicators[0]}"

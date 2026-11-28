@@ -1,0 +1,348 @@
+{
+  "total_runs": 26,
+  "binary_cohort_size": 24,
+  "cancelled_cohort_size": 2,
+  "models": {
+    "logistic_regression": {
+      "by_depth": {
+        "25": {
+          "depth_pct": 25,
+          "accuracy": 0.5,
+          "precision": 0,
+          "recall": 0.0,
+          "f1_score": 0,
+          "roc_auc": 0.7917,
+          "pr_auc": 0.7244,
+          "tp": 0,
+          "fp": 0,
+          "tn": 12,
+          "fn": 12,
+          "fpr": 0.0,
+          "fnr": 1.0,
+          "mean_failure_prob_on_failures": 0.2867,
+          "mean_failure_prob_on_successes": 0.24
+        },
+        "50": {
+          "depth_pct": 50,
+          "accuracy": 0.7917,
+          "precision": 0.7692,
+          "recall": 0.8333,
+          "f1_score": 0.8,
+          "roc_auc": 0.7917,
+          "pr_auc": 0.7244,
+          "tp": 10,
+          "fp": 3,
+          "tn": 9,
+          "fn": 2,
+          "fpr": 0.25,
+          "fnr": 0.1667,
+          "mean_failure_prob_on_failures": 0.8135,
+          "mean_failure_prob_on_successes": 0.454
+        },
+        "75": {
+          "depth_pct": 75,
+          "accuracy": 0.5833,
+          "precision": 0.75,
+          "recall": 0.25,
+          "f1_score": 0.375,
+          "roc_auc": 0.5833,
+          "pr_auc": 0.5625,
+          "tp": 3,
+          "fp": 1,
+          "tn": 11,
+          "fn": 9,
+          "fpr": 0.0833,
+          "fnr": 0.75,
+          "mean_failure_prob_on_failures": 0.4605,
+          "mean_failure_prob_on_successes": 0.3602
+        },
+        "100": {
+          "depth_pct": 100,
+          "accuracy": 0.9167,
+          "precision": 1.0,
+          "recall": 0.8333,
+          "f1_score": 0.9091,
+          "roc_auc": 0.9514,
+          "pr_auc": 0.9514,
+          "tp": 10,
+          "fp": 0,
+          "tn": 12,
+          "fn": 2,
+          "fpr": 0.0,
+          "fnr": 0.1667,
+          "mean_failure_prob_on_failures": 0.6944,
+          "mean_failure_prob_on_successes": 0.1475
+        }
+      },
+      "early_detection": {
+        "25": 0,
+        "50": 10,
+        "75": 0,
+        "100": 2,
+        "never": 0
+      }
+    },
+    "svm": {
+      "by_depth": {
+        "25": {
+          "depth_pct": 25,
+          "accuracy": 0.5,
+          "precision": 0,
+          "recall": 0.0,
+          "f1_score": 0,
+          "roc_auc": 0.7917,
+          "pr_auc": 0.7244,
+          "tp": 0,
+          "fp": 0,
+          "tn": 12,
+          "fn": 12,
+          "fpr": 0.0,
+          "fnr": 1.0,
+          "mean_failure_prob_on_failures": 0.2867,
+          "mean_failure_prob_on_successes": 0.24
+        },
+        "50": {
+          "depth_pct": 50,
+          "accuracy": 0.7917,
+          "precision": 0.7692,
+          "recall": 0.8333,
+          "f1_score": 0.8,
+          "roc_auc": 0.7917,
+          "pr_auc": 0.7244,
+          "tp": 10,
+          "fp": 3,
+          "tn": 9,
+          "fn": 2,
+          "fpr": 0.25,
+          "fnr": 0.1667,
+          "mean_failure_prob_on_failures": 0.6957,
+          "mean_failure_prob_on_successes": 0.4187
+        },
+        "75": {
+          "depth_pct": 75,
+          "accuracy": 0.5833,
+          "precision": 0.75,
+          "recall": 0.25,
+          "f1_score": 0.375,
+          "roc_auc": 0.5833,
+          "pr_auc": 0.5625,
+          "tp": 3,
+          "fp": 1,
+          "tn": 11,
+          "fn": 9,
+          "fpr": 0.0833,
+          "fnr": 0.75,
+          "mean_failure_prob_on_failures": 0.4221,
+          "mean_failure_prob_on_successes": 0.3474
+        },
+        "100": {
+          "depth_pct": 100,
+          "accuracy": 0.9167,
+          "precision": 1.0,
+          "recall": 0.8333,
+          "f1_score": 0.9091,
+          "roc_auc": 0.9514,
+          "pr_auc": 0.9514,
+          "tp": 10,
+          "fp": 0,
+          "tn": 12,
+          "fn": 2,
+          "fpr": 0.0,
+          "fnr": 0.1667,
+          "mean_failure_prob_on_failures": 0.6173,
+          "mean_failure_prob_on_successes": 0.1475
+        }
+      },
+      "early_detection": {
+        "25": 0,
+        "50": 10,
+        "75": 0,
+        "100": 2,
+        "never": 0
+      }
+    },
+    "bilstm": {
+      "by_depth": {
+        "25": {
+          "depth_pct": 25,
+          "accuracy": 0.5,
+          "precision": 0,
+          "recall": 0.0,
+          "f1_score": 0,
+          "roc_auc": 0.7917,
+          "pr_auc": 0.7244,
+          "tp": 0,
+          "fp": 0,
+          "tn": 12,
+          "fn": 12,
+          "fpr": 0.0,
+          "fnr": 1.0,
+          "mean_failure_prob_on_failures": 0.2867,
+          "mean_failure_prob_on_successes": 0.24
+        },
+        "50": {
+          "depth_pct": 50,
+          "accuracy": 0.7917,
+          "precision": 0.7692,
+          "recall": 0.8333,
+          "f1_score": 0.8,
+          "roc_auc": 0.7917,
+          "pr_auc": 0.7244,
+          "tp": 10,
+          "fp": 3,
+          "tn": 9,
+          "fn": 2,
+          "fpr": 0.25,
+          "fnr": 0.1667,
+          "mean_failure_prob_on_failures": 0.6323,
+          "mean_failure_prob_on_successes": 0.3997
+        },
+        "75": {
+          "depth_pct": 75,
+          "accuracy": 0.5833,
+          "precision": 0.75,
+          "recall": 0.25,
+          "f1_score": 0.375,
+          "roc_auc": 0.5833,
+          "pr_auc": 0.5625,
+          "tp": 3,
+          "fp": 1,
+          "tn": 11,
+          "fn": 9,
+          "fpr": 0.0833,
+          "fnr": 0.75,
+          "mean_failure_prob_on_failures": 0.4172,
+          "mean_failure_prob_on_successes": 0.3457
+        },
+        "100": {
+          "depth_pct": 100,
+          "accuracy": 0.9167,
+          "precision": 1.0,
+          "recall": 0.8333,
+          "f1_score": 0.9091,
+          "roc_auc": 0.9514,
+          "pr_auc": 0.9514,
+          "tp": 10,
+          "fp": 0,
+          "tn": 12,
+          "fn": 2,
+          "fpr": 0.0,
+          "fnr": 0.1667,
+          "mean_failure_prob_on_failures": 0.7059,
+          "mean_failure_prob_on_successes": 0.1475
+        }
+      },
+      "early_detection": {
+        "25": 0,
+        "50": 10,
+        "75": 0,
+        "100": 2,
+        "never": 0
+      }
+    },
+    "bilstm2": {
+      "by_depth": {
+        "25": {
+          "depth_pct": 25,
+          "accuracy": 0.5,
+          "precision": 0,
+          "recall": 0.0,
+          "f1_score": 0,
+          "roc_auc": 0.7917,
+          "pr_auc": 0.7244,
+          "tp": 0,
+          "fp": 0,
+          "tn": 12,
+          "fn": 12,
+          "fpr": 0.0,
+          "fnr": 1.0,
+          "mean_failure_prob_on_failures": 0.2867,
+          "mean_failure_prob_on_successes": 0.24
+        },
+        "50": {
+          "depth_pct": 50,
+          "accuracy": 0.7917,
+          "precision": 0.7692,
+          "recall": 0.8333,
+          "f1_score": 0.8,
+          "roc_auc": 0.7917,
+          "pr_auc": 0.7244,
+          "tp": 10,
+          "fp": 3,
+          "tn": 9,
+          "fn": 2,
+          "fpr": 0.25,
+          "fnr": 0.1667,
+          "mean_failure_prob_on_failures": 0.6323,
+          "mean_failure_prob_on_successes": 0.3997
+        },
+        "75": {
+          "depth_pct": 75,
+          "accuracy": 0.5833,
+          "precision": 0.75,
+          "recall": 0.25,
+          "f1_score": 0.375,
+          "roc_auc": 0.5833,
+          "pr_auc": 0.5625,
+          "tp": 3,
+          "fp": 1,
+          "tn": 11,
+          "fn": 9,
+          "fpr": 0.0833,
+          "fnr": 0.75,
+          "mean_failure_prob_on_failures": 0.4172,
+          "mean_failure_prob_on_successes": 0.3457
+        },
+        "100": {
+          "depth_pct": 100,
+          "accuracy": 0.9167,
+          "precision": 1.0,
+          "recall": 0.8333,
+          "f1_score": 0.9091,
+          "roc_auc": 0.9514,
+          "pr_auc": 0.9514,
+          "tp": 10,
+          "fp": 0,
+          "tn": 12,
+          "fn": 2,
+          "fpr": 0.0,
+          "fnr": 0.1667,
+          "mean_failure_prob_on_failures": 0.7059,
+          "mean_failure_prob_on_successes": 0.1475
+        }
+      },
+      "early_detection": {
+        "25": 0,
+        "50": 10,
+        "75": 0,
+        "100": 2,
+        "never": 0
+      }
+    }
+  },
+  "parser_v2_accuracy": 1.0,
+  "rca_failure_category_breakdown": {
+    "UNKNOWN": 10,
+    "TEST_FAILURE": 2
+  },
+  "cancelled_runs_analysis": [
+    {
+      "run_id": 43222848609,
+      "workflow": "Tests",
+      "parser_v2_status": "success",
+      "parser_v2_class": "unknown",
+      "rca_primary_category": "INSUFFICIENT_EVIDENCE",
+      "bilstm_prob_100": 0.12,
+      "bilstm_label_100": "success"
+    },
+    {
+      "run_id": 40862010715,
+      "workflow": "pre-commit",
+      "parser_v2_status": "success",
+      "parser_v2_class": "unknown",
+      "rca_primary_category": "INSUFFICIENT_EVIDENCE",
+      "bilstm_prob_100": 0.12,
+      "bilstm_label_100": "success"
+    }
+  ]
+}

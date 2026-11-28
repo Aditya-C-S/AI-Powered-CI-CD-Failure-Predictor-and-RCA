@@ -3,6 +3,7 @@ Sidebar configuration and information.
 """
 
 import streamlit as st
+import os
 
 
 def render_sidebar():
@@ -11,29 +12,32 @@ def render_sidebar():
     with st.sidebar:
         st.markdown("## ⚙️ Configuration")
         
-        # Backend endpoints
-        st.markdown("### 🔗 Backend Endpoints")
-        col1, col2 = st.columns([3, 1])
-        with col1:
-            orc_url = st.text_input(
-                "ORC URL",
-                value="http://127.0.0.1:8001",
-                help="ORC backend URL for Metadata Pipeline and Graph analysis"
-            )
-        with col2:
-            if st.button("Test", key="btn_test_orc"):
-                st.info("ORC connection test (not yet implemented)")
+        # Backend endpoint
+        st.markdown("### 🔗 Unified Backend API")
+        backend_url = os.environ.get("BACKEND_API_URL") or os.environ.get("LOGPIPELINE_URL") or "http://127.0.0.1:8000"
         
         col1, col2 = st.columns([3, 1])
         with col1:
-            logpipeline_url = st.text_input(
-                "Log Pipeline URL",
-                value="http://127.0.0.1:8000",
-                help="Log Pipeline backend URL for CI run analysis"
+            st.text_input(
+                "Backend URL",
+                value=backend_url,
+                disabled=True,
+                help="Unified FastAPI Backend (serves Workflow 1 & 2 on port 8000)"
             )
         with col2:
-            if st.button("Test", key="btn_test_logpipeline"):
-                st.info("Log Pipeline connection test (not yet implemented)")
+            test_clicked = st.button("Test", key="btn_test_backend")
+            
+        if test_clicked:
+            try:
+                import requests
+                r = requests.get(f"{backend_url.rstrip('/')}/health", timeout=3)
+                if r.status_code == 200:
+                    d = r.json()
+                    st.success(f"Connected: {d.get('service', 'API')} v{d.get('version', '2.0.0')}")
+                else:
+                    st.error(f"HTTP {r.status_code}")
+            except Exception as e:
+                st.error(f"Offline: {e}")
         
         st.divider()
         

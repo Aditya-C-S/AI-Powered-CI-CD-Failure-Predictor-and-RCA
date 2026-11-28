@@ -1,0 +1,91 @@
+name: Generic CI/CD Live Stream Monitor
+
+on:
+  workflow_call:
+    inputs:
+      command:
+        description: 'Command to execute and stream (e.g. pytest tests/ -v)'
+        required: true
+        type: string
+      step_name:
+        description: 'Descriptive name for the CI step'
+        required: false
+        type: string
+        default: 'Execute Test Suite'
+      stage:
+        description: 'Pipeline stage (setup, build, test, teardown)'
+        required: false
+        type: string
+        default: 'test'
+      runtime_model:
+        description: 'Model for runtime inference: logistic_regression, svm, bilstm, bilstm2'
+        required: false
+        type: string
+        default: 'logistic_regression'
+    secrets:
+      BACKEND_URL:
+        required: true
+      DEMO_API_KEY:
+        required: false
+
+jobs:
+  stream-and-predict:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Initialize Predictor Run Handshake
+        id: init_run
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          API_KEY: ${{ secrets.DEMO_API_KEY }}
+          REPO: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+          GHA_RUN_ID: ${{ github.run_id }}
+          MODEL: ${{ inputs.runtime_model }}
+        run: |
+          python3 -c "
+          import urllib.request, json, os, sys
+          url = f'{os.environ[\"BACKEND_URL\"].rstrip(\"/\")}/api/demo/runs'
+          headers = {'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true'}
+          if os.environ.get('API_KEY'):
+              headers['X-API-Key'] = os.environ['API_KEY']
+          payload = {
+              'repo_id': os.environ['REPO'],
+              'commit_sha': os.environ['COMMIT_SHA'],
+              'branch': os.environ['BRANCH'],
+              'runtime_model': os.environ.get('MODEL', 'logistic_regression'),
+              'auto_advance': False
+          }
+          try:
+              req = urllib.request.Request(url, data=json.dumps(payload).encode('utf-8'), headers=headers, method='POST')
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  data = json.loads(resp.read().decode('utf-8'))
+                  run_id = data.get('run_id')
+                  print(f'Registered Run: {run_id}')
+                  with open(os.environ['GITHUB_ENV'], 'a') as f:
+                      f.write(f'DEMO_RUN_ID={run_id}\n')
+          except Exception as e:
+              print(f'Warning: Run registration failed: {e}', file=sys.stderr)
+          "
+
+      - name: Execute Command with Continuous Log Streaming
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          API_KEY: ${{ secrets.DEMO_API_KEY }}
+          REPO: ${{ github.repository }}
+          COMMIT_SHA: ${{ github.sha }}
+          GHA_RUN_ID: ${{ github.run_id }}
+          STEP_NAME: ${{ inputs.step_name }}
+          STAGE: ${{ inputs.stage }}
+          CMD: ${{ inputs.command }}
+        run: |
+          curl -sSL https://raw.githubusercontent.com/Aditya-C-S/CI-CD-Failure-Predictor-/main/scripts/log_forwarder.py -o /tmp/log_forwarder.py 2>/dev/null || cp scripts/log_forwarder.py /tmp/log_forwarder.py 2>/dev/null || true
+          python3 /tmp/log_forwarder.py --step-name "$STEP_NAME" --stage "$STAGE" --cmd "$CMD"

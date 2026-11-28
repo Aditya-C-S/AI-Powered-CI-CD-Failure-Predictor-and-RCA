@@ -1,0 +1,380 @@
+{
+  "normalization_latencies": [
+    {
+      "run_id": 42570499069,
+      "lines": 244,
+      "bytes": 21340,
+      "parse_ms": 26.32,
+      "ev_ms": 35.45,
+      "total_ms": 61.77
+    },
+    {
+      "run_id": 42014070198,
+      "lines": 264,
+      "bytes": 22056,
+      "parse_ms": 41.2,
+      "ev_ms": 26.26,
+      "total_ms": 67.46
+    },
+    {
+      "run_id": 41404753402,
+      "lines": 207,
+      "bytes": 17515,
+      "parse_ms": 4.1,
+      "ev_ms": 22.55,
+      "total_ms": 26.66
+    },
+    {
+      "run_id": 40839335906,
+      "lines": 343,
+      "bytes": 29998,
+      "parse_ms": 69.49,
+      "ev_ms": 30.45,
+      "total_ms": 99.94
+    },
+    {
+      "run_id": 35890878719,
+      "lines": 324,
+      "bytes": 28820,
+      "parse_ms": 53.74,
+      "ev_ms": 32.77,
+      "total_ms": 86.51
+    },
+    {
+      "run_id": 35104209329,
+      "lines": 4755,
+      "bytes": 284511,
+      "parse_ms": 268.87,
+      "ev_ms": 260.5,
+      "total_ms": 529.38
+    },
+    {
+      "run_id": 35101002079,
+      "lines": 307,
+      "bytes": 26838,
+      "parse_ms": 44.0,
+      "ev_ms": 23.2,
+      "total_ms": 67.2
+    },
+    {
+      "run_id": 35100037841,
+      "lines": 307,
+      "bytes": 26835,
+      "parse_ms": 47.82,
+      "ev_ms": 23.26,
+      "total_ms": 71.08
+    },
+    {
+      "run_id": 35098650675,
+      "lines": 307,
+      "bytes": 26837,
+      "parse_ms": 46.24,
+      "ev_ms": 26.7,
+      "total_ms": 72.94
+    },
+    {
+      "run_id": 34727203300,
+      "lines": 2381,
+      "bytes": 281998,
+      "parse_ms": 201.66,
+      "ev_ms": 256.24,
+      "total_ms": 457.9
+    },
+    {
+      "run_id": 34213749755,
+      "lines": 306,
+      "bytes": 26849,
+      "parse_ms": 50.24,
+      "ev_ms": 24.99,
+      "total_ms": 75.23
+    },
+    {
+      "run_id": 34144555748,
+      "lines": 314,
+      "bytes": 27684,
+      "parse_ms": 61.42,
+      "ev_ms": 29.28,
+      "total_ms": 90.69
+    },
+    {
+      "run_id": 44028093372,
+      "lines": 11155,
+      "bytes": 650451,
+      "parse_ms": 791.75,
+      "ev_ms": 543.87,
+      "total_ms": 1335.61
+    },
+    {
+      "run_id": 43914309534,
+      "lines": 2932,
+      "bytes": 349358,
+      "parse_ms": 428.98,
+      "ev_ms": 303.96,
+      "total_ms": 732.94
+    },
+    {
+      "run_id": 43914309552,
+      "lines": 302,
+      "bytes": 26673,
+      "parse_ms": 33.71,
+      "ev_ms": 20.12,
+      "total_ms": 53.83
+    },
+    {
+      "run_id": 43849071899,
+      "lines": 2945,
+      "bytes": 350225,
+      "parse_ms": 556.66,
+      "ev_ms": 310.87,
+      "total_ms": 867.53
+    },
+    {
+      "run_id": 43813944433,
+      "lines": 5585,
+      "bytes": 644551,
+      "parse_ms": 861.53,
+      "ev_ms": 681.52,
+      "total_ms": 1543.05
+    },
+    {
+      "run_id": 43683507618,
+      "lines": 5547,
+      "bytes": 639497,
+      "parse_ms": 941.75,
+      "ev_ms": 560.66,
+      "total_ms": 1502.41
+    },
+    {
+      "run_id": 43668426872,
+      "lines": 2913,
+      "bytes": 346671,
+      "parse_ms": 450.01,
+      "ev_ms": 330.28,
+      "total_ms": 780.3
+    },
+    {
+      "run_id": 43668426871,
+      "lines": 320,
+      "bytes": 28400,
+      "parse_ms": 41.97,
+      "ev_ms": 36.89,
+      "total_ms": 78.87
+    },
+    {
+      "run_id": 43668426821,
+      "lines": 250,
+      "bytes": 21096,
+      "parse_ms": 41.58,
+      "ev_ms": 19.47,
+      "total_ms": 61.06
+    },
+    {
+      "run_id": 43590809259,
+      "lines": 2925,
+      "bytes": 347436,
+      "parse_ms": 600.68,
+      "ev_ms": 320.92,
+      "total_ms": 921.6
+    },
+    {
+      "run_id": 43588257601,
+      "lines": 2945,
+      "bytes": 350226,
+      "parse_ms": 557.12,
+      "ev_ms": 303.44,
+      "total_ms": 860.56
+    },
+    {
+      "run_id": 43371808983,
+      "lines": 2942,
+      "bytes": 349878,
+      "parse_ms": 469.66,
+      "ev_ms": 339.13,
+      "total_ms": 808.79
+    },
+    {
+      "run_id": 43222848609,
+      "lines": 2943,
+      "bytes": 349689,
+      "parse_ms": 535.15,
+      "ev_ms": 361.96,
+      "total_ms": 897.11
+    },
+    {
+      "run_id": 40862010715,
+      "lines": 329,
+      "bytes": 28940,
+      "parse_ms": 51.0,
+      "ev_ms": 26.55,
+      "total_ms": 77.54
+    }
+  ],
+  "token_coverage": [
+    {
+      "run_id": 42570499069,
+      "total_lines": 244,
+      "total_tokens": 10443,
+      "first_fail_line": 223,
+      "fail_name": "http_gateway_error",
+      "fail_token_idx": 9477,
+      "is_within_768": false,
+      "pct_through_tokens": 90.75
+    },
+    {
+      "run_id": 42014070198,
+      "total_lines": 264,
+      "total_tokens": 10935,
+      "first_fail_line": 244,
+      "fail_name": "non_zero_exit_code",
+      "fail_token_idx": 9893,
+      "is_within_768": false,
+      "pct_through_tokens": 90.47
+    },
+    {
+      "run_id": 41404753402,
+      "total_lines": 207,
+      "total_tokens": 8594,
+      "first_fail_line": 191,
+      "fail_name": "runner_timeout_aborted",
+      "fail_token_idx": 7760,
+      "is_within_768": false,
+      "pct_through_tokens": 90.3
+    },
+    {
+      "run_id": 40839335906,
+      "total_lines": 343,
+      "total_tokens": 14855,
+      "first_fail_line": 327,
+      "fail_name": "non_zero_exit_code",
+      "fail_token_idx": 14027,
+      "is_within_768": false,
+      "pct_through_tokens": 94.43
+    },
+    {
+      "run_id": 35890878719,
+      "total_lines": 324,
+      "total_tokens": 13864,
+      "first_fail_line": 308,
+      "fail_name": "non_zero_exit_code",
+      "fail_token_idx": 13050,
+      "is_within_768": false,
+      "pct_through_tokens": 94.13
+    },
+    {
+      "run_id": 35104209329,
+      "total_lines": 4755,
+      "total_tokens": 126866,
+      "first_fail_line": 4682,
+      "fail_name": "pytest_failures_block",
+      "fail_token_idx": 125163,
+      "is_within_768": false,
+      "pct_through_tokens": 98.66
+    },
+    {
+      "run_id": 35101002079,
+      "total_lines": 307,
+      "total_tokens": 12883,
+      "first_fail_line": 283,
+      "fail_name": "mypy_type_error",
+      "fail_token_idx": 11769,
+      "is_within_768": false,
+      "pct_through_tokens": 91.35
+    },
+    {
+      "run_id": 35100037841,
+      "total_lines": 307,
+      "total_tokens": 12891,
+      "first_fail_line": 283,
+      "fail_name": "mypy_type_error",
+      "fail_token_idx": 11780,
+      "is_within_768": false,
+      "pct_through_tokens": 91.38
+    },
+    {
+      "run_id": 35098650675,
+      "total_lines": 307,
+      "total_tokens": 12894,
+      "first_fail_line": 283,
+      "fail_name": "mypy_type_error",
+      "fail_token_idx": 11795,
+      "is_within_768": false,
+      "pct_through_tokens": 91.48
+    },
+    {
+      "run_id": 34727203300,
+      "total_lines": 2381,
+      "total_tokens": 126480,
+      "first_fail_line": 2353,
+      "fail_name": "pytest_failures_block",
+      "fail_token_idx": 125071,
+      "is_within_768": false,
+      "pct_through_tokens": 98.89
+    },
+    {
+      "run_id": 34213749755,
+      "total_lines": 306,
+      "total_tokens": 12992,
+      "first_fail_line": 282,
+      "fail_name": "mypy_type_error",
+      "fail_token_idx": 11892,
+      "is_within_768": false,
+      "pct_through_tokens": 91.53
+    },
+    {
+      "run_id": 34144555748,
+      "total_lines": 314,
+      "total_tokens": 13312,
+      "first_fail_line": 283,
+      "fail_name": "mypy_type_error",
+      "fail_token_idx": 11884,
+      "is_within_768": false,
+      "pct_through_tokens": 89.27
+    }
+  ],
+  "pattern_timing_total_ms": {
+    "mypy_type_error": 695.67,
+    "pre_commit_hook_failed": 229.23,
+    "runtime_exception": 210.89,
+    "syntax_error": 195.35,
+    "import_error": 184.27,
+    "pytest_failed_summary": 173.16,
+    "typing_failed": 147.15,
+    "assertion_error": 138.26,
+    "runner_action_timeout": 129.91,
+    "pytest_failures_block": 83.53,
+    "runner_timeout_aborted": 80.3,
+    "http_gateway_error": 78.9,
+    "pip_resolution_impossible": 78.56,
+    "non_zero_exit_code": 77.25,
+    "pip_build_error": 75.81,
+    "pytest_test_failure": 73.78,
+    "pip_missing_package": 61.77,
+    "pip_install_failed": 11.78,
+    "pip_upgrade_failed": 11.58,
+    "zizmor_security_violation": 11.33,
+    "static_validation_failed": 10.99
+  },
+  "pattern_hits": {
+    "pytest_test_failure": 0,
+    "pytest_failures_block": 2,
+    "pytest_failed_summary": 2,
+    "assertion_error": 2,
+    "syntax_error": 0,
+    "import_error": 0,
+    "runtime_exception": 0,
+    "pip_missing_package": 0,
+    "pip_resolution_impossible": 0,
+    "pip_build_error": 0,
+    "pip_upgrade_failed": 0,
+    "pip_install_failed": 0,
+    "static_validation_failed": 0,
+    "http_gateway_error": 5,
+    "runner_timeout_aborted": 2,
+    "runner_action_timeout": 0,
+    "mypy_type_error": 6,
+    "typing_failed": 5,
+    "pre_commit_hook_failed": 0,
+    "zizmor_security_violation": 0,
+    "non_zero_exit_code": 10
+  }
+}

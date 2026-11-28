@@ -64,6 +64,29 @@ def initialize_session_state():
     
     if "wf2_selected_run_id" not in st.session_state:
         st.session_state.wf2_selected_run_id = None
+
+    # Monitored Repository Configuration (Workflow 2 Live Monitoring)
+    if "monitored_repo" not in st.session_state:
+        st.session_state.monitored_repo = "Aditya-C-S/demo-order-service"
+
+    if "monitored_repos_list" not in st.session_state:
+        st.session_state.monitored_repos_list = [
+            "Aditya-C-S/demo-order-service",
+            "Aditya-C-S/flask",
+            "Aditya-C-S/CI-CD-Failure-Predictor-",
+        ]
+
+    if "wf2_auto_select_live" not in st.session_state:
+        st.session_state.wf2_auto_select_live = True
+
+    if "wf2_user_locked_run_id" not in st.session_state:
+        st.session_state.wf2_user_locked_run_id = None
+
+    if "wf2_github_discovered_runs" not in st.session_state:
+        st.session_state.wf2_github_discovered_runs = []
+
+    if "wf2_monitoring_active" not in st.session_state:
+        st.session_state.wf2_monitoring_active = True
     
     # Graph Viewer state
     if "show_graph_viewer" not in st.session_state:
@@ -123,25 +146,47 @@ def get_wf2_status_display(status: str) -> str:
     return status_map.get(status, status)
 
 
+def _set_state(key: str, val: any):
+    """Safely set a key in session_state whether it's a dict or object."""
+    if isinstance(st.session_state, dict):
+        st.session_state[key] = val
+    else:
+        try:
+            setattr(st.session_state, key, val)
+        except Exception:
+            try:
+                st.session_state[key] = val
+            except Exception:
+                pass
+
+
 def reset_wf1_state():
     """Reset Workflow 1 state."""
-    st.session_state.wf1_status = "idle"
-    st.session_state.wf1_results = None
-    st.session_state.wf1_error = None
-    st.session_state.wf1_last_analyzed = None
-    st.session_state.show_graph_viewer = False
+    _set_state("wf1_status", "idle")
+    _set_state("wf1_results", None)
+    _set_state("wf1_error", None)
+    _set_state("wf1_last_analyzed", None)
+    _set_state("show_graph_viewer", False)
 
 
 def reset_wf2_state():
     """Reset Workflow 2 state."""
-    st.session_state.wf2_status = "idle"
-    st.session_state.wf2_runs = []
-    st.session_state.wf2_results = None
-    st.session_state.wf2_error = None
-    st.session_state.wf2_last_refresh = None
-    st.session_state.wf2_selected_run = None
-    st.session_state.wf2_selected_run_id = None
-    st.session_state.wf2_polling_active = False
-    st.session_state.wf2_last_discovery_repo = None
-    st.session_state.wf2_last_discovery_sha = None
-    st.session_state.wf2_last_discovery_time = None
+    _set_state("wf2_status", "idle")
+    _set_state("wf2_runs", [])
+    _set_state("wf2_results", None)
+    _set_state("wf2_error", None)
+    _set_state("wf2_last_refresh", None)
+    _set_state("wf2_selected_run", None)
+    _set_state("wf2_selected_run_id", None)
+    _set_state("wf2_user_locked_run_id", None)
+    _set_state("wf2_polling_active", False)
+    _set_state("wf2_last_discovery_repo", None)
+    _set_state("wf2_last_discovery_sha", None)
+    _set_state("wf2_last_discovery_time", None)
+    _set_state("wf2_live_run_data", None)
+    _set_state("wf2_live_last_poll_time", 0)
+    if isinstance(st.session_state, dict):
+        if "_cached_terminal_runs" in st.session_state:
+            st.session_state["_cached_terminal_runs"] = {}
+    elif hasattr(st.session_state, "_cached_terminal_runs"):
+        _set_state("_cached_terminal_runs", {})

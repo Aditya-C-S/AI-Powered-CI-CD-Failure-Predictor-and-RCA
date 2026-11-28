@@ -59,3 +59,65 @@ def render_input_section():
             "⚠️ Please provide valid GitHub repository (owner/repo) and commit SHA (7+ chars)",
             icon="⚠️"
         )
+
+
+def render_monitored_repo_sidebar():
+    """Render repository monitoring configuration for Workflow 2 (Log Pipeline)."""
+    repos_list = list(st.session_state.get("monitored_repos_list", [
+        "Aditya-C-S/demo-order-service",
+        "Aditya-C-S/CI-CD-Failure-Predictor-",
+    ]))
+    current_repo = st.session_state.get("monitored_repo", "Aditya-C-S/demo-order-service")
+
+    options = repos_list + ["➕ Add New Repository..."]
+    default_idx = repos_list.index(current_repo) if current_repo in repos_list else 0
+
+    selected_option = st.selectbox(
+        "Select Repository to Monitor:",
+        options=options,
+        index=default_idx,
+        key="sb_monitored_repo_select",
+        help="Select any repository to monitor active live runs or historical analyses."
+    )
+
+    if selected_option == "➕ Add New Repository...":
+        new_repo = st.text_input(
+            "Enter GitHub Repository:",
+            placeholder="e.g., owner/repository-name",
+            key="sb_new_repo_input"
+        )
+        if st.button("➕ Add & Monitor", key="btn_add_monitored_repo", use_container_width=True):
+            if new_repo and "/" in new_repo:
+                cleaned = new_repo.strip()
+                if cleaned not in st.session_state.monitored_repos_list:
+                    st.session_state.monitored_repos_list.append(cleaned)
+                st.session_state.monitored_repo = cleaned
+                reset_wf2_state()
+                st.rerun()
+            else:
+                st.error("Please enter a valid repository format: owner/repo")
+    else:
+        if selected_option != st.session_state.monitored_repo:
+            st.session_state.monitored_repo = selected_option
+            reset_wf2_state()
+            st.rerun()
+
+    # Repository capability / streaming status badge
+    mon_repo = st.session_state.monitored_repo.lower()
+    has_verified_run = any(
+        (r.get("repo_id") or "").lower() == mon_repo and r.get("data_source") == "AUTHENTIC GITHUB ACTIONS"
+        for r in st.session_state.get("wf2_runs", [])
+    )
+    if "demo-order-service" in mon_repo or has_verified_run:
+        st.success("🟢 **Live Streaming (Verified Runner)**", icon="🟢")
+    elif "flask" in mon_repo and "pallets" not in mon_repo:
+        st.warning("🟡 **Integration Configured** (Awaiting Live Run)", icon="🟡")
+    else:
+        st.info("🔵 **Post-Run API Fallback Only** (GitHub REST API)", icon="🔵")
+
+    st.checkbox(
+        "Auto-Select Active Live Runs",
+        value=st.session_state.get("wf2_auto_select_live", True),
+        key="wf2_auto_select_live",
+        help="Automatically switch view to newly arriving live streaming runs without overwriting manual selections."
+    )

@@ -178,19 +178,36 @@ class Extractor:
             "tree": tree, "code": code, "config": config, "file_id": file_id, "file_path": file_path, "rel_path": rel_path
         })
 
-        self._traverse_pass1(tree.root_node, code, config, file_id, file_path, rel_path, file_id, add_nodes=add_nodes)
+        file_id_counts = {}
+        self._traverse_pass1(tree.root_node, code, config, file_id, file_path, rel_path, file_id, add_nodes=add_nodes, scope_stack=[], file_id_counts=file_id_counts)
 
-    def _traverse_pass1(self, node, code, config, file_id, file_path, rel_path, parent_id, add_nodes=True):
+    def _traverse_pass1(self, node, code, config, file_id, file_path, rel_path, parent_id, add_nodes=True, scope_stack=None, file_id_counts=None):
+        if scope_stack is None:
+            scope_stack = []
+        if file_id_counts is None:
+            file_id_counts = {}
         current_id = None
         repo_prefix = f"repo:{self.repo_id}:" if self.repo_id else ""
+        child_scope_stack = scope_stack
         
         if node.type == config["class_node"]:
             name_node = self._find_name_node(node)
             if name_node:
                 name = code[name_node.start_byte:name_node.end_byte].decode("utf8")
-                current_id = f"{repo_prefix}class:{rel_path}:{name}" if self.repo_id else f"class:{file_id}:{name}"
+                qual_scope = "::".join([s[1] for s in scope_stack])
+                qual_name = f"{qual_scope}::{name}" if qual_scope else name
+                base_id = f"{repo_prefix}class:{rel_path}::{qual_name}" if self.repo_id else f"class:{file_id}::{qual_name}"
                 
-                self.symbol_table[name] = current_id
+                if base_id in file_id_counts:
+                    file_id_counts[base_id] += 1
+                    current_id = f"{base_id}#{file_id_counts[base_id]}"
+                else:
+                    file_id_counts[base_id] = 0
+                    current_id = base_id
+                
+                if name not in self.symbol_table:
+                    self.symbol_table[name] = current_id
+                self.symbol_table[qual_name] = current_id
                 
                 if add_nodes:
                     # Extract signature/context for embedding
@@ -200,6 +217,7 @@ class Extractor:
                     props = {
                         "id": current_id, 
                         "name": name, 
+                        "qualified_name": qual_name,
                         "file_path": file_path,
                         "rel_path": rel_path,
                         "start_line": node.start_point[0],
@@ -216,14 +234,26 @@ class Extractor:
                     if self.repo_id:
                         edge["repo_id"] = self.repo_id
                     self.edges.append(edge)
+                child_scope_stack = scope_stack + [("class", name)]
                 
         elif node.type == config["func_node"]:
             name_node = self._find_name_node(node)
             if name_node:
                 name = code[name_node.start_byte:name_node.end_byte].decode("utf8")
-                current_id = f"{repo_prefix}function:{rel_path}:{name}" if self.repo_id else f"function:{file_id}:{name}"
+                qual_scope = "::".join([s[1] for s in scope_stack])
+                qual_name = f"{qual_scope}::{name}" if qual_scope else name
+                base_id = f"{repo_prefix}function:{rel_path}::{qual_name}" if self.repo_id else f"function:{file_id}::{qual_name}"
                 
-                self.symbol_table[name] = current_id
+                if base_id in file_id_counts:
+                    file_id_counts[base_id] += 1
+                    current_id = f"{base_id}#{file_id_counts[base_id]}"
+                else:
+                    file_id_counts[base_id] = 0
+                    current_id = base_id
+                
+                if name not in self.symbol_table:
+                    self.symbol_table[name] = current_id
+                self.symbol_table[qual_name] = current_id
                 
                 if add_nodes:
                     # Extract signature/context for embedding
@@ -233,6 +263,7 @@ class Extractor:
                     props = {
                         "id": current_id, 
                         "name": name, 
+                        "qualified_name": qual_name,
                         "file_path": file_path,
                         "rel_path": rel_path,
                         "start_line": node.start_point[0],
@@ -249,32 +280,52 @@ class Extractor:
                     if self.repo_id:
                         edge["repo_id"] = self.repo_id
                     self.edges.append(edge)
+                child_scope_stack = scope_stack + [("function", name)]
         
         pass_parent_id = current_id if current_id else parent_id
         for child in node.children:
-            self._traverse_pass1(child, code, config, file_id, file_path, rel_path, pass_parent_id, add_nodes=add_nodes)
+            self._traverse_pass1(child, code, config, file_id, file_path, rel_path, pass_parent_id, add_nodes=add_nodes, scope_stack=child_scope_stack, file_id_counts=file_id_counts)
 
     def _execute_pass2(self):
         """Iterates over cached ASTs to map relational edges."""
         for ast_data in self.file_asts:
+            file_id_counts = {}
             self._traverse_pass2(
                 ast_data["tree"].root_node, 
                 ast_data["code"], 
                 ast_data["config"], 
                 ast_data["file_id"], 
                 ast_data.get("rel_path", ""),
-                ast_data["file_id"]  # Initial context is the file scope
+                ast_data["file_id"],  # Initial context is the file scope
+                scope_stack=[],
+                file_id_counts=file_id_counts
             )
 
-    def _traverse_pass2(self, node, code, config, file_id, rel_path, current_context_id):
+    def _traverse_pass2(self, node, code, config, file_id, rel_path, current_context_id, scope_stack=None, file_id_counts=None):
+        if scope_stack is None:
+            scope_stack = []
+        if file_id_counts is None:
+            file_id_counts = {}
         repo_prefix = f"repo:{self.repo_id}:" if self.repo_id else ""
         new_context_id = current_context_id
+        child_scope_stack = scope_stack
+        
         if node.type in [config["class_node"], config["func_node"]]:
             name_node = self._find_name_node(node)
             if name_node:
                 name = code[name_node.start_byte:name_node.end_byte].decode("utf8")
                 prefix = "class" if node.type == config["class_node"] else "function"
-                new_context_id = f"{repo_prefix}{prefix}:{rel_path}:{name}" if self.repo_id else f"{prefix}:{file_id}:{name}"
+                qual_scope = "::".join([s[1] for s in scope_stack])
+                qual_name = f"{qual_scope}::{name}" if qual_scope else name
+                base_id = f"{repo_prefix}{prefix}:{rel_path}::{qual_name}" if self.repo_id else f"{prefix}:{file_id}::{qual_name}"
+                
+                if base_id in file_id_counts:
+                    file_id_counts[base_id] += 1
+                    new_context_id = f"{base_id}#{file_id_counts[base_id]}"
+                else:
+                    file_id_counts[base_id] = 0
+                    new_context_id = base_id
+                child_scope_stack = scope_stack + [(prefix, name)]
 
         # Detect CALLS
         if node.type == config["call_node"]:
@@ -300,7 +351,7 @@ class Extractor:
             self.edges.append(edge)
             
         for child in node.children:
-            self._traverse_pass2(child, code, config, file_id, rel_path, new_context_id)
+            self._traverse_pass2(child, code, config, file_id, rel_path, new_context_id, child_scope_stack)
 
     def _find_name_node(self, node):
         for child in node.children:

@@ -1,33 +1,78 @@
-# Excluded folders
-log-test/
-Voice_based-_Tic-Tac-Toe/
+# ==============================================================================
+# Comprehensive .gitignore for AI-Powered CI/CD Failure Predictor & RCA
+# ==============================================================================
 
-# Python caches & build artifacts
+# --- Environment Variables & Secrets ---
+.env
+.env.*
+.env.local
+!.env.example
+*.pem
+*.key
+*.cert
+*.secret
+
+# --- Python Caches & Build Artifacts ---
 __pycache__/
 *.py[cod]
 *$py.class
-.pytest_cache/
 *.egg-info/
 dist/
 build/
+.eggs/
+*.egg
 
-# Virtual environments & local wheels
+# --- Testing & Code Quality Caches ---
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+
+# --- Virtual Environments & Local Wheels ---
 .venv/
 venv/
 env/
 ENV/
 .tmp_wheels/
 
-# Environment variables & secrets
-.env
-.env.*
-!.env.example
-
-# IDE & OS files
-.vscode/
-.idea/
+# --- Temporary Files, Backups & Scratch Dirs ---
+*.bak
+*.bak_*
+*.bak*
+*.tmp
+*.temp
+*~
+scratch/
+**/scratch/
 *.swp
 *.swo
+
+# --- Logs & Run Telemetry ---
+*.log
+logs/
+**/logs/
+
+# --- Machine-Specific Git Clones & Persistent Cache ---
+.repo_cache/
+**/.repo_cache/
+.graph_cache/
+**/.graph_cache/
+.checkpoints/
+**/.checkpoints/
+.archive/
+**/.archive/
+
+# --- Node / Frontend Caches ---
+node_modules/
+
+# --- Operating System & IDE Files ---
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/
 
+# --- Unrelated or Legacy Test Folders ---
+log-test/
+Voice_based-_Tic-Tac-Toe/
